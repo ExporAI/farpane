@@ -1,0 +1,138 @@
+export interface Profile {
+  id: string;
+  name: string;
+  seed: number;
+  timezone: string;
+  lang: string;
+  proxy?: string;
+  tags?: string[];
+  startUrl?: string;
+  extensions?: string[];
+  createdAt: string;
+  exists: boolean;
+  running: boolean;
+  cdpReady: boolean;
+  browserVersion?: string;
+  controller: "idle" | "automation" | "human";
+  leaseHolder?: string;
+  viewers: number;
+  cdpConnections: number;
+}
+
+export interface User {
+  username: string;
+  role: "admin" | "operator" | "viewer";
+  profiles: string[];
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    ...init,
+  });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const data = await res.json();
+      if (data.error) message = data.error;
+    } catch {
+      /* keep default */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  me: () => request<{ user: User }>("/api/me"),
+  login: (username: string, password: string) =>
+    request("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request("/api/logout", { method: "POST", body: "{}" }),
+  profiles: () => request<{ profiles: Profile[] }>("/api/profiles"),
+  createProfile: (body: Record<string, unknown>) =>
+    request<{ profile: Profile }>("/api/profiles", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  action: (id: string, action: string, body?: unknown) =>
+    request<{ profile: Profile }>(`/api/profiles/${id}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+    }),
+  deleteProfile: (id: string) =>
+    request(`/api/profiles/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ deleteData: true }),
+    }),
+  takeoverUrl: (id: string, mode: "watch" | "control") =>
+    request<{ url: string; mode: string }>(
+      `/api/profiles/${id}/takeover-url?mode=${mode}`,
+    ),
+  logs: (id: string) =>
+    request<{ logs: string }>(`/api/profiles/${id}/logs`),
+  batch: (action: "start" | "stop") =>
+    request("/api/profiles/batch", {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  geo: (proxy?: string) =>
+    request<{ geo: Record<string, unknown> }>(
+      `/api/geo?force=1${proxy ? `&proxy=${encodeURIComponent(proxy)}` : ""}`,
+    ),
+  snapshots: (id: string) =>
+    request<{ snapshots: { name: string; size: number; createdAt: string }[] }>(
+      `/api/profiles/${id}/snapshots`,
+    ),
+  createSnapshot: (id: string, label: string) =>
+    request(`/api/profiles/${id}/snapshots`, {
+      method: "POST",
+      body: JSON.stringify({ label }),
+    }),
+  restoreSnapshot: (id: string, name: string) =>
+    request(`/api/profiles/${id}/snapshots/${encodeURIComponent(name)}/restore`, {
+      method: "POST",
+      body: "{}",
+    }),
+  selfcheck: (id: string) =>
+    request<{
+      checks: { name: string; status: string; detail: string }[];
+    }>(`/api/profiles/${id}/selfcheck`, { method: "POST", body: "{}" }),
+  disk: (id: string) =>
+    request<{ totalMb: number; cacheMb: number }>(`/api/profiles/${id}/disk`),
+  users: () =>
+    request<{
+      users: { username: string; role: string; profiles: string[] }[];
+    }>("/api/users"),
+  createUser: (body: Record<string, unknown>) =>
+    request("/api/users", { method: "POST", body: JSON.stringify(body) }),
+  deleteUser: (username: string) =>
+    request("/api/users", {
+      method: "DELETE",
+      body: JSON.stringify({ username }),
+    }),
+  restore: async (file: File, password: string) => {
+    const res = await fetch("/api/restore", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: password ? { "x-backup-password": password } : {},
+      body: await file.arrayBuffer(),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, data.error ?? `HTTP ${res.status}`);
+    }
+    return res.json();
+  },
+};

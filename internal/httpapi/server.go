@@ -178,9 +178,12 @@ func subtleEqual(a, b string) bool {
 
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if r.URL.Path == "/" || (len(parts) == 1 && !strings.Contains(parts[0], ".")) &&
-		parts[0] != "api" && parts[0] != "mcp" && parts[0] != "takeover" && parts[0] != "cdp" {
-		if s.UI != nil {
+	// Static UI assets and the SPA shell are public; data APIs below
+	// require authentication.
+	isAPI := len(parts) > 0 && (parts[0] == "api" || parts[0] == "mcp" ||
+		parts[0] == "takeover" || parts[0] == "cdp")
+	if !isAPI && s.UI != nil {
+		if r.URL.Path == "/" || strings.Contains(parts[len(parts)-1], ".") {
 			s.UI.ServeHTTP(w, r)
 			return
 		}

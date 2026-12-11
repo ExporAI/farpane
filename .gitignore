@@ -2,3 +2,4 @@
 *.log
 /farpane
 dist/
+web/node_modules/
