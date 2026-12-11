@@ -1,0 +1,42 @@
+services:
+  farpane:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: farpane:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    environment:
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?set in .env}"
+      API_KEY: "${API_KEY:?set in .env}"
+      BROWSER_IMAGE: "farpane-browser:latest"
+      DOCKER_NETWORK: "fp-net"
+      DATA_DIR: "/data"
+      IDLE_STOP_MINUTES: "${IDLE_STOP_MINUTES:-30}"
+      BACKUP_INTERVAL_HOURS: "${BACKUP_INTERVAL_HOURS:-24}"
+      BACKUP_PASSWORD: "${BACKUP_PASSWORD:-}"
+      NOTIFY_WEBHOOK: "${NOTIFY_WEBHOOK:-}"
+    ports:
+      # Loopback only: front with Cloudflare Tunnel / Tailscale /
+      # SSH tunnel. The agent holds Docker socket access.
+      - "${FARPANE_BIND:-127.0.0.1}:8080:8080"
+    volumes:
+      - farpane-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [fp-net]
+
+  browser:
+    profiles: ["build-only"]
+    build:
+      context: ../image/browser
+    image: farpane-browser:latest
+    platform: linux/amd64
+
+networks:
+  fp-net:
+    name: fp-net
+
+volumes:
+  farpane-data:

@@ -1,0 +1,287 @@
+// Package dockerapi is a minimal Docker Engine API client over the
+// unix socket. Only the operations the agent needs are implemented.
+package dockerapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"time"
+)
+
+// Client talks to the Docker daemon.
+type Client struct {
+	http *http.Client
+}
+
+// New creates a client for the given socket path.
+func New(socketPath string) *Client {
+	return &Client{http: &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
+			},
+		},
+	}}
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body any) (int, []byte, error) {
+	var reader io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return 0, nil, err
+		}
+		reader = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://docker/v1.44"+path, reader)
+	if err != nil {
+		return 0, nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("docker %s %s: %w", method, path, err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, data, err
+}
+
+// ContainerInfo is the subset of inspect output the agent uses.
+type ContainerInfo struct {
+	Image string `json:"Image"`
+	State struct {
+		Running   bool   `json:"Running"`
+		StartedAt string `json:"StartedAt"`
+		Health    *struct {
+			Status string `json:"Status"`
+		} `json:"Health,omitempty"`
+	} `json:"State"`
+	NetworkSettings struct {
+		Networks map[string]struct {
+			IPAddress string `json:"IPAddress"`
+		} `json:"Networks"`
+	} `json:"NetworkSettings"`
+}
+
+// IP returns the container IP on the given network, if any.
+func (info *ContainerInfo) IP(network string) string {
+	if n, ok := info.NetworkSettings.Networks[network]; ok && n.IPAddress != "" {
+		return n.IPAddress
+	}
+	for _, n := range info.NetworkSettings.Networks {
+		if n.IPAddress != "" {
+			return n.IPAddress
+		}
+	}
+	return ""
+}
+
+// Inspect returns container info, or nil if it does not exist.
+func (c *Client) Inspect(ctx context.Context, name string) (*ContainerInfo, error) {
+	status, data, err := c.do(ctx, http.MethodGet, "/containers/"+name+"/json", nil)
+	if err != nil {
+		return nil, err
+	}
+	if status == http.StatusNotFound {
+		return nil, nil
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("inspect %s: status %d: %s", name, status, data)
+	}
+	var info ContainerInfo
+	if err := json.Unmarshal(data, &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// ImageID returns the current image ID for a tag, or "" if absent.
+func (c *Client) ImageID(ctx context.Context, image string) string {
+	status, data, err := c.do(ctx, http.MethodGet, "/images/"+url.PathEscape(image)+"/json", nil)
+	if err != nil || status != http.StatusOK {
+		return ""
+	}
+	var out struct {
+		ID string `json:"Id"`
+	}
+	_ = json.Unmarshal(data, &out)
+	return out.ID
+}
+
+// CreateSpec describes a profile container.
+type CreateSpec struct {
+	Name     string
+	Image    string
+	Platform string
+	Env      []string
+	Labels   map[string]string
+	Volume   string
+	Network  string
+}
+
+// Create creates (but does not start) a profile container.
+func (c *Client) Create(ctx context.Context, spec CreateSpec) error {
+	body := map[string]any{
+		"Image":  spec.Image,
+		"Env":    spec.Env,
+		"Labels": spec.Labels,
+		"HostConfig": map[string]any{
+			"Binds":         []string{spec.Volume + ":/data"},
+			"NetworkMode":   spec.Network,
+			"ShmSize":       1024 * 1024 * 1024,
+			"RestartPolicy": map[string]any{"Name": "unless-stopped"},
+			"LogConfig": map[string]any{
+				"Type":   "json-file",
+				"Config": map[string]string{"max-size": "10m", "max-file": "3"},
+			},
+		},
+	}
+	path := "/containers/create?name=" + url.QueryEscape(spec.Name) +
+		"&platform=" + url.QueryEscape(spec.Platform)
+	status, data, err := c.do(ctx, http.MethodPost, path, body)
+	if err != nil {
+		return err
+	}
+	if status != http.StatusCreated {
+		return fmt.Errorf("create %s: status %d: %s", spec.Name, status, data)
+	}
+	return nil
+}
+
+// Start starts a container.
+func (c *Client) Start(ctx context.Context, name string) error {
+	status, data, err := c.do(ctx, http.MethodPost, "/containers/"+name+"/start", nil)
+	if err != nil {
+		return err
+	}
+	if status != http.StatusNoContent && status != http.StatusNotModified {
+		return fmt.Errorf("start %s: status %d: %s", name, status, data)
+	}
+	return nil
+}
+
+// Stop stops a container with a grace period.
+func (c *Client) Stop(ctx context.Context, name string) error {
+	_, _, err := c.do(ctx, http.MethodPost, "/containers/"+name+"/stop?t=10", nil)
+	return err
+}
+
+// Restart restarts a container.
+func (c *Client) Restart(ctx context.Context, name string) error {
+	_, _, err := c.do(ctx, http.MethodPost, "/containers/"+name+"/restart?t=10", nil)
+	return err
+}
+
+// Remove force-removes a container.
+func (c *Client) Remove(ctx context.Context, name string) error {
+	_, _, err := c.do(ctx, http.MethodDelete, "/containers/"+name+"?force=true", nil)
+	return err
+}
+
+// RemoveVolume force-removes a volume.
+func (c *Client) RemoveVolume(ctx context.Context, name string) error {
+	_, _, err := c.do(ctx, http.MethodDelete, "/volumes/"+name+"?force=true", nil)
+	return err
+}
+
+// ArchiveGet returns a tar of a path inside the container.
+func (c *Client) ArchiveGet(ctx context.Context, name, path string) ([]byte, error) {
+	status, data, err := c.do(ctx, http.MethodGet,
+		"/containers/"+name+"/archive?path="+url.QueryEscape(path), nil)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("archive get %s %s: status %d", name, path, status)
+	}
+	return data, nil
+}
+
+// ArchivePut extracts a tar into the container at path.
+func (c *Client) ArchivePut(ctx context.Context, name, path string, tarData []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
+		"http://docker/v1.44/containers/"+name+"/archive?path="+url.QueryEscape(path),
+		bytes.NewReader(tarData))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-tar")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		data, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("archive put %s: status %d: %s", name, resp.StatusCode, data)
+	}
+	return nil
+}
+
+// Logs returns demultiplexed container logs.
+func (c *Client) Logs(ctx context.Context, name string) (string, error) {
+	_, data, err := c.do(ctx, http.MethodGet,
+		"/containers/"+name+"/logs?stdout=1&stderr=1&tail=200", nil)
+	if err != nil {
+		return "", err
+	}
+	return demultiplex(data), nil
+}
+
+func demultiplex(data []byte) string {
+	var out bytes.Buffer
+	for len(data) >= 8 {
+		length := int(data[4])<<24 | int(data[5])<<16 | int(data[6])<<8 | int(data[7])
+		data = data[8:]
+		if length > len(data) {
+			length = len(data)
+		}
+		out.Write(data[:length])
+		data = data[length:]
+	}
+	if out.Len() == 0 {
+		return string(data)
+	}
+	return out.String()
+}
+
+// Exec runs a command in the container and returns its output.
+func (c *Client) Exec(ctx context.Context, name string, cmd []string) (string, error) {
+	status, data, err := c.do(ctx, http.MethodPost, "/containers/"+name+"/exec",
+		map[string]any{"Cmd": cmd, "AttachStdout": true, "AttachStderr": true})
+	if err != nil {
+		return "", err
+	}
+	if status != http.StatusCreated {
+		return "", fmt.Errorf("exec create: status %d: %s", status, data)
+	}
+	var created struct {
+		ID string `json:"Id"`
+	}
+	if err := json.Unmarshal(data, &created); err != nil {
+		return "", err
+	}
+	_, out, err := c.do(ctx, http.MethodPost, "/exec/"+created.ID+"/start",
+		map[string]any{"Detach": false})
+	if err != nil {
+		return "", err
+	}
+	return demultiplex(out), nil
+}
+
+// EnsureNetwork creates the profile network if missing.
+func (c *Client) EnsureNetwork(ctx context.Context, name string) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, _, _ = c.do(ctx, http.MethodPost, "/networks/create",
+		map[string]any{"Name": name, "Driver": "bridge"})
+}

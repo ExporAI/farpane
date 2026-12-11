@@ -1,0 +1,69 @@
+// Package config loads agent configuration from the environment.
+package config
+
+import (
+	"errors"
+	"os"
+	"strconv"
+)
+
+// Config is the complete runtime configuration of the agent.
+type Config struct {
+	ListenAddr      string
+	AdminPassword   string
+	APIKey          string
+	BrowserImage    string
+	BrowserPlatform string
+	DockerNetwork   string
+	DockerSocket    string
+	DataDir         string
+	GeoDetectURL    string
+	IdleStopMinutes int
+	BackupHours     int
+	BackupPassword  string
+	BackupKeep      int
+	NotifyWebhook   string
+}
+
+// FromEnv reads configuration, applying production defaults.
+func FromEnv() (Config, error) {
+	cfg := Config{
+		ListenAddr:      envOr("LISTEN_ADDR", ":8080"),
+		AdminPassword:   os.Getenv("ADMIN_PASSWORD"),
+		APIKey:          os.Getenv("API_KEY"),
+		BrowserImage:    envOr("BROWSER_IMAGE", "farpane-browser:latest"),
+		BrowserPlatform: envOr("BROWSER_PLATFORM", "linux/amd64"),
+		DockerNetwork:   envOr("DOCKER_NETWORK", "fp-net"),
+		DockerSocket:    envOr("DOCKER_SOCKET", "/var/run/docker.sock"),
+		DataDir:         envOr("DATA_DIR", "/data"),
+		GeoDetectURL:    envOr("GEO_DETECT_URL", "https://ip.hydrz.cn/"),
+		IdleStopMinutes: envInt("IDLE_STOP_MINUTES", 30),
+		BackupHours:     envInt("BACKUP_INTERVAL_HOURS", 24),
+		BackupPassword:  os.Getenv("BACKUP_PASSWORD"),
+		BackupKeep:      envInt("BACKUP_KEEP", 7),
+		NotifyWebhook:   os.Getenv("NOTIFY_WEBHOOK"),
+	}
+	if len(cfg.AdminPassword) < 12 {
+		return cfg, errors.New("ADMIN_PASSWORD must be set and at least 12 characters")
+	}
+	if cfg.APIKey == "" {
+		cfg.APIKey = cfg.AdminPassword
+	}
+	return cfg, nil
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return fallback
+}
