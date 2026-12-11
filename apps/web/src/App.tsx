@@ -77,14 +77,24 @@ import {
   createTheme,
   useMediaQuery,
 } from "@mui/material";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAsk } from "@/components/ask";
 import { api, type Profile, type User } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { ToastBar, useToast } from "@/components/shared";
-import { DetailDrawer, ProfileCard, ProfileRow } from "@/components/profile";
-import { CreateDialog } from "@/components/create-dialog";
-import { UsersPage } from "@/components/users-page";
+import { ProfileCard, ProfileRow } from "@/components/profile";
+
+const DetailDrawer = lazy(() =>
+  import("@/components/profile").then((m) => ({ default: m.DetailDrawer })),
+);
+const CreateDialog = lazy(() =>
+  import("@/components/create-dialog").then((m) => ({
+    default: m.CreateDialog,
+  })),
+);
+const UsersPage = lazy(() =>
+  import("@/components/users-page").then((m) => ({ default: m.UsersPage })),
+);
 
 const drawerWidth = 248;
 
@@ -648,7 +658,7 @@ function Console({
       <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
         <Toolbar sx={{ mb: 1 }} />
         {page === "users" && isAdmin ? (
-          <UsersPage profiles={profiles ?? []} toast={toast} />
+          <Suspense fallback={<LinearProgress />}><UsersPage profiles={profiles ?? []} toast={toast} /></Suspense>
         ) : profiles === null ? (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fill,minmax(320px,1fr))" }}>
             {[0, 1, 2].map((i) => (
@@ -737,6 +747,7 @@ function Console({
       )}
 
       {selected && (
+        <Suspense fallback={null}>
         <DetailDrawer
           profile={profiles?.find((p) => p.id === selected.id) ?? selected}
           canOperate={canOperate}
@@ -744,8 +755,10 @@ function Console({
           onChanged={refresh}
           onClose={() => setSelected(null)}
         />
+        </Suspense>
       )}
 
+      <Suspense fallback={null}>
       <CreateDialog
         open={creating}
         toast={toast}
@@ -755,6 +768,7 @@ function Console({
           await refresh();
         }}
       />
+      </Suspense>
 
       <Dialog open={helping} onClose={() => setHelping(false)} fullWidth maxWidth="sm">
         <DialogTitle>{t.helpTitle}</DialogTitle>
