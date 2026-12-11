@@ -213,7 +213,8 @@ function Login({
     event.preventDefault();
     setBusy(true);
     try {
-      const data = await api.login(username, password);
+      await api.login(username, password);
+      const data = await api.me();
       onLogin(data.user);
     } catch (err) {
       toast.show(err instanceof Error ? err.message : t.loginFailed, "error");
