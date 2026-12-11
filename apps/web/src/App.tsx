@@ -96,7 +96,7 @@ const UsersPage = lazy(() =>
   import("@/components/users-page").then((m) => ({ default: m.UsersPage })),
 );
 
-const drawerWidth = 248;
+const drawerWidth = 224;
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -566,7 +566,7 @@ function Console({
                 placeholder={t.searchPlaceholder}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                sx={{ width: { xs: 160, sm: 240 } }}
+                sx={{ width: { xs: 150, sm: 300 } }}
                 slotProps={{
                   input: {
                     startAdornment: (
@@ -577,18 +577,6 @@ function Console({
                   },
                 }}
               />
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={statusFilter}
-                onChange={(_, value) => value && setStatusFilter(value)}
-                sx={{ display: { xs: "none", lg: "flex" } }}
-              >
-                <ToggleButton value="all">{t.all}</ToggleButton>
-                <ToggleButton value="automation">{t.aiWorking}</ToggleButton>
-                <ToggleButton value="idle">{t.idle}</ToggleButton>
-                <ToggleButton value="stopped">{t.stopped}</ToggleButton>
-              </ToggleButtonGroup>
               <ToggleButtonGroup
                 size="small"
                 exclusive
@@ -656,8 +644,26 @@ function Console({
         {nav}
       </Drawer>
 
-      <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 4 }, maxWidth: 1680, mx: "auto", width: "100%" }}>
         <Toolbar sx={{ mb: 1 }} />
+        {page === "browsers" && profiles !== null && (
+          <Box sx={{ display: "flex", gap: 1, mb: 3, flexWrap: "wrap", alignItems: "center" }}>
+            {[
+              ["all", t.all, profiles.length],
+              ["automation", t.aiWorking, profiles.filter((p) => p.controller === "automation").length],
+              ["idle", t.idle, profiles.filter((p) => p.running && p.controller !== "automation").length],
+              ["stopped", t.stopped, profiles.filter((p) => !p.running).length],
+            ].map(([value, label, count]) => (
+              <Chip
+                key={value as string}
+                label={`${label} ${count}`}
+                color={statusFilter === value ? "primary" : "default"}
+                variant={statusFilter === value ? "filled" : "outlined"}
+                onClick={() => setStatusFilter(value as string)}
+              />
+            ))}
+          </Box>
+        )}
         {page === "users" && isAdmin ? (
           <Suspense fallback={<LinearProgress />}><UsersPage profiles={profiles ?? []} toast={toast} /></Suspense>
         ) : profiles === null ? (
@@ -688,10 +694,11 @@ function Console({
           <Box
             sx={{
               display: "grid",
-              gap: 2.5,
+              gap: 3,
               gridTemplateColumns: {
                 xs: "1fr",
-                sm: "repeat(auto-fill,minmax(340px,1fr))",
+                sm: "repeat(auto-fill,minmax(380px,1fr))",
+                xl: "repeat(auto-fill,minmax(420px,1fr))",
               },
             }}
           >
