@@ -21,6 +21,9 @@ import {
   Trash2,
   Users,
   CircleHelp,
+  LayoutGrid,
+  Rows3,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -198,6 +201,8 @@ function Console({
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [view, setView] = useState<"list" | "grid">("list");
+  const [selected, setSelected] = useState<Profile | null>(null);
   const [creating, setCreating] = useState(false);
   const [managingUsers, setManagingUsers] = useState(false);
   const [helping, setHelping] = useState(false);
@@ -287,55 +292,41 @@ function Console({
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6">
-      <header className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="mr-2">
-          <div className="text-2xl font-bold tracking-tight">
-            far<span className="text-primary">pane</span>
-          </div>
-          <p className="text-xs text-muted-foreground">{t.console}</p>
+    <div className="flex min-h-screen">
+      {/* Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-border bg-card/40 md:flex">
+        <div className="px-5 py-5 text-xl font-bold tracking-tight">
+          far<span className="text-primary">pane</span>
         </div>
-        <Input
-          placeholder={t.searchPlaceholder}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="w-72 rounded-full bg-card pl-4"
-        />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canOperate && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  api.batch("start").then(refresh).catch((e) => toast.error(e.message))
-                }
-              >
-                <Play /> {t.startAll}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  api.batch("stop").then(refresh).catch((e) => toast.error(e.message))
-                }
-              >
-                <CircleStop /> {t.stopAll}
-              </Button>
-            </>
+        <nav className="flex-1 space-y-1 px-3">
+          <button className="flex w-full items-center gap-2.5 rounded-lg bg-primary/12 px-3 py-2 text-sm font-medium text-primary">
+            <MonitorPlay className="size-4" /> {t.browsers}
+            <span className="ml-auto text-xs text-muted-foreground">
+              {profiles?.length ?? ""}
+            </span>
+          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setManagingUsers(true)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Users className="size-4" /> {t.users}
+            </button>
           )}
           {isAdmin && (
             <>
-              <Button variant="outline" size="sm" onClick={backup}>
-                {t.backup}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => restoreRef.current?.click()}
+              <button
+                onClick={backup}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                {t.restore}
-              </Button>
+                <HardDrive className="size-4" /> {t.backup}
+              </button>
+              <button
+                onClick={() => restoreRef.current?.click()}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <History className="size-4" /> {t.restore}
+              </button>
               <input
                 ref={restoreRef}
                 type="file"
@@ -346,119 +337,177 @@ function Console({
                   e.target.value = "";
                 }}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setManagingUsers(true)}
-              >
-                <Users /> {t.users}
-              </Button>
             </>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t.help}
+          <button
             onClick={() => setHelping(true)}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <CircleHelp />
-          </Button>
+            <CircleHelp className="size-4" /> {t.help}
+          </button>
+        </nav>
+        <div className="space-y-3 border-t border-border px-4 py-4">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Languages className="size-3.5" />
+              {locale === "zh-CN" ? "EN" : "中文"}
+            </button>
+            <Button variant="ghost" size="icon" className="size-8" onClick={onToggleTheme}>
+              {dark ? <Sun /> : <Moon />}
+            </Button>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+              {user.username.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+              {user.username}
+              <span className="block text-xs text-muted-foreground">{user.role}</span>
+            </span>
+            <Button variant="ghost" size="icon" className="size-8" title={t.logout} onClick={onLogout}>
+              <LogOut />
+            </Button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6">
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="mr-1 md:hidden text-lg font-bold">
+            far<span className="text-primary">pane</span>
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight">{t.browsers}</h1>
+          <span className="text-sm text-muted-foreground">
+            {profiles ? t.summary(profiles.length, running) : "…"}
+          </span>
+          <Input
+            placeholder={t.searchPlaceholder}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="ml-auto w-64 bg-card"
+          />
+          <div className="flex rounded-lg border border-border p-0.5">
+            {[
+              ["all", t.all],
+              ["automation", t.aiWorking],
+              ["idle", t.idle],
+              ["stopped", t.stopped],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => setStatusFilter(value)}
+                className={cn(
+                  "rounded-md px-3 py-1 text-sm transition-colors",
+                  statusFilter === value
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex rounded-lg border border-border p-0.5">
+            <button
+              title={t.listView}
+              onClick={() => setView("list")}
+              className={cn(
+                "rounded-md p-1.5",
+                view === "list" ? "bg-accent text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <Rows3 className="size-4" />
+            </button>
+            <button
+              title={t.gridView}
+              onClick={() => setView("grid")}
+              className={cn(
+                "rounded-md p-1.5",
+                view === "grid" ? "bg-accent text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <LayoutGrid className="size-4" />
+            </button>
+          </div>
           <Button variant="ghost" size="icon" title={t.refresh} onClick={() => void refresh()}>
             <RefreshCw />
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}
-          >
-            <Languages /> {locale === "zh-CN" ? "EN" : "中文"}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={onToggleTheme}>
-            {dark ? <Sun /> : <Moon />}
-          </Button>
-          <Badge variant="secondary">
-            {user.username} · {user.role}
-          </Badge>
-          <Button variant="ghost" size="icon" onClick={onLogout}>
-            <LogOut />
-          </Button>
           {canOperate && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus /> {t.newBrowser}
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => api.batch("start").then(refresh).catch((e) => toast.error(e.message))}>
+                <Play /> {t.startAll}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => api.batch("stop").then(refresh).catch((e) => toast.error(e.message))}>
+                <CircleStop /> {t.stopAll}
+              </Button>
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus /> {t.newBrowser}
+              </Button>
+            </>
           )}
         </div>
-      </header>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {t.console}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {profiles ? t.summary(profiles.length, running) : "…"}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {[
-            ["all", t.all],
-            ["automation", t.aiWorking],
-            ["idle", t.idle],
-            ["stopped", t.stopped],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setStatusFilter(value)}
-              className={cn(
-                "rounded-full border px-4 py-1.5 text-sm transition-colors",
-                statusFilter === value
-                  ? "border-primary/40 bg-primary/15 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground",
+        {profiles === null ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-24" />
+            ))}
+          </div>
+        ) : visible.length === 0 ? (
+          <Card>
+            <CardContent className="mx-auto max-w-lg space-y-4 py-14 text-center">
+              <MonitorPlay className="mx-auto size-12 text-primary/60" />
+              <div className="space-y-1">
+                <p className="text-lg font-semibold">{t.emptyTitle}</p>
+                <p className="text-sm text-muted-foreground">{t.emptyBody}</p>
+              </div>
+              {canOperate && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus /> {t.createFirst}
+                </Button>
               )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+              <p className="text-xs text-muted-foreground">{t.emptyHint}</p>
+            </CardContent>
+          </Card>
+        ) : view === "grid" ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visible.map((profile) => (
+              <ProfileCard
+                key={profile.id}
+                profile={profile}
+                canOperate={canOperate}
+                onChanged={refresh}
+                onSelect={() => setSelected(profile)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border bg-card/40">
+            {visible.map((profile, index) => (
+              <ProfileRow
+                key={profile.id}
+                profile={profile}
+                canOperate={canOperate}
+                onChanged={refresh}
+                onSelect={() => setSelected(profile)}
+                last={index === visible.length - 1}
+              />
+            ))}
+          </div>
+        )}
+      </main>
 
-      {profiles === null ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-72" />
-          ))}
-        </div>
-      ) : visible.length === 0 ? (
-        <Card>
-          <CardContent className="mx-auto max-w-lg space-y-4 py-14 text-center">
-            <MonitorPlay className="mx-auto size-12 text-primary/60" />
-            <div className="space-y-1">
-              <p className="text-lg font-semibold">{t.emptyTitle}</p>
-              <p className="text-sm text-muted-foreground">
-                {t.emptyBody}
-              </p>
-            </div>
-            {canOperate && (
-              <Button onClick={() => setCreating(true)}>
-                <Plus /> {t.createFirst}
-              </Button>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {t.emptyHint}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((profile) => (
-            <ProfileCard
-              key={profile.id}
-              profile={profile}
-              canOperate={canOperate}
-              onChanged={refresh}
-            />
-          ))}
-        </div>
+      {selected && (
+        <DetailDrawer
+          profile={profiles?.find((p) => p.id === selected.id) ?? selected}
+          canOperate={canOperate}
+          onChanged={refresh}
+          onClose={() => setSelected(null)}
+        />
       )}
 
       <CreateDialog
@@ -548,10 +597,12 @@ function ProfileCard({
   profile,
   canOperate,
   onChanged,
+  onSelect,
 }: {
   profile: Profile;
   canOperate: boolean;
   onChanged: () => Promise<void>;
+  onSelect?: () => void;
 }) {
   const [busy, setBusy] = useState("");
   const [logs, setLogs] = useState<string | null>(null);
@@ -626,7 +677,7 @@ function ProfileCard({
       <CardContent className="space-y-3 px-1 pt-4 pb-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-semibold">{profile.name}</div>
+            <button onClick={onSelect} className="truncate text-left font-semibold hover:text-primary">{profile.name}</button>
             <div className="truncate text-xs text-muted-foreground">
               {profile.timezone} · {profile.lang}
             </div>
@@ -942,6 +993,398 @@ function ProfileCard({
         </DialogContent>
       </Dialog>
     </Card>
+  );
+}
+
+function ProfileRow({
+  profile,
+  canOperate,
+  onChanged,
+  onSelect,
+  last,
+}: {
+  profile: Profile;
+  canOperate: boolean;
+  onChanged: () => Promise<void>;
+  onSelect: () => void;
+  last: boolean;
+}) {
+  const { t } = useT();
+  const [thumbKey, setThumbKey] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setThumbKey((v) => v + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function openTakeover(mode: "watch" | "control") {
+    try {
+      const data = await api.takeoverUrl(profile.id, mode);
+      window.open(data.url, "_blank");
+      if (mode === "control") {
+        toast.info(t.takeoverToast);
+        await onChanged();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t.actionFailed);
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-4 px-4 py-3 transition-colors hover:bg-accent/40",
+        !last && "border-b border-border",
+      )}
+    >
+      <button onClick={onSelect} className="relative shrink-0">
+        <span className="block aspect-video w-32 overflow-hidden rounded-lg bg-muted">
+          {profile.running ? (
+            <img
+              src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
+              alt={profile.name}
+              className="size-full object-cover object-top"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.visibility = "hidden";
+              }}
+            />
+          ) : (
+            <span className="flex size-full items-center justify-center">
+              <Play className="size-5 text-muted-foreground" />
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={onSelect}
+            className="truncate font-medium hover:text-primary"
+          >
+            {profile.name}
+          </button>
+          {(profile.tags ?? []).map((tag) => (
+            <Badge key={tag} variant="outline">
+              {tag}
+            </Badge>
+          ))}
+        </div>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {profile.timezone} · {profile.lang} ·{" "}
+          {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
+          {profile.running && !profile.cdpReady ? ` · ${t.starting}` : ""}
+        </p>
+      </div>
+      <div className="hidden w-36 shrink-0 sm:block">
+        <ControllerBadge profile={profile} />
+      </div>
+      <div className="hidden w-24 shrink-0 text-sm text-muted-foreground lg:block">
+        {profile.viewers > 0 ? t.watching(profile.viewers) : "—"}
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {profile.running ? (
+          <>
+            <Button size="sm" onClick={() => openTakeover("watch")}>
+              {t.watch}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canOperate}
+              onClick={() => openTakeover("control")}
+            >
+              {t.takeover}
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!canOperate}
+            onClick={async () => {
+              await api.action(profile.id, "start");
+              await onChanged();
+            }}
+          >
+            <Play /> {t.start}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DetailDrawer({
+  profile,
+  canOperate,
+  onChanged,
+  onClose,
+}: {
+  profile: Profile;
+  canOperate: boolean;
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useT();
+  const ask = useAsk();
+  const [tab, setTab] = useState<"snapshots" | "logs" | "selfcheck">(
+    "snapshots",
+  );
+  const [snapshots, setSnapshots] = useState<
+    { name: string; size: number; createdAt: string }[]
+  >([]);
+  const [logs, setLogs] = useState("");
+  const [checks, setChecks] = useState<
+    { name: string; status: string; detail: string }[]
+  >([]);
+  const [thumbKey, setThumbKey] = useState(0);
+
+  useEffect(() => {
+    api.snapshots(profile.id).then((d) => setSnapshots(d.snapshots)).catch(() => undefined);
+  }, [profile.id]);
+  useEffect(() => {
+    if (tab === "logs") {
+      api.logs(profile.id).then((d) => setLogs(d.logs)).catch(() => undefined);
+    }
+    if (tab === "selfcheck" && profile.running) {
+      api.selfcheck(profile.id).then((d) => setChecks(d.checks)).catch(() => undefined);
+    }
+  }, [tab, profile.id, profile.running]);
+
+  async function openTakeover(mode: "watch" | "control") {
+    const data = await api.takeoverUrl(profile.id, mode);
+    window.open(data.url, "_blank");
+    if (mode === "control") {
+      toast.info(t.takeoverToast);
+      await onChanged();
+    }
+  }
+
+  const info: [string, string][] = [
+    [t.detailTimezone, profile.timezone],
+    [t.detailLanguage, profile.lang],
+    [t.detailProxy, profile.proxy ?? t.direct],
+    [t.detailFingerprint, profile.browserVersion ?? `seed ${profile.seed}`],
+    [t.detailViewers, String(profile.viewers)],
+    [t.detailCreated, new Date(profile.createdAt).toLocaleString()],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <button
+        aria-label={t.close}
+        className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+      <aside className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-background shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+          <h2 className="truncate text-lg font-semibold">{profile.name}</h2>
+          <ControllerBadge profile={profile} />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto size-8"
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        </div>
+        <div className="space-y-5 px-5 py-5">
+          <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
+            {profile.running ? (
+              <img
+                src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
+                alt={profile.name}
+                className="size-full object-cover object-top"
+              />
+            ) : (
+              <div className="flex size-full items-center justify-center">
+                <Play className="size-8 text-muted-foreground" />
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {profile.running ? (
+              <>
+                <Button className="flex-1" onClick={() => openTakeover("watch")}>
+                  {t.watch}
+                </Button>
+                <Button
+                  className="flex-1"
+                  variant="outline"
+                  disabled={!canOperate}
+                  onClick={() => openTakeover("control")}
+                >
+                  {t.takeover}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!canOperate}
+                  onClick={async () => {
+                    await api.action(profile.id, "stop");
+                    await onChanged();
+                  }}
+                >
+                  {t.stop}
+                </Button>
+              </>
+            ) : (
+              <Button
+                className="flex-1"
+                disabled={!canOperate}
+                onClick={async () => {
+                  await api.action(profile.id, "start");
+                  await onChanged();
+                }}
+              >
+                <Play /> {t.start}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              title={t.screenshot}
+              onClick={() => setThumbKey((v) => v + 1)}
+            >
+              <Camera />
+            </Button>
+          </div>
+
+          <dl className="divide-y divide-border rounded-xl border border-border">
+            {info.map(([label, value]) => (
+              <div
+                key={label}
+                className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm"
+              >
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="truncate font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div>
+            <div className="flex gap-4 border-b border-border text-sm">
+              {(
+                [
+                  ["snapshots", t.snapshots],
+                  ["logs", t.logs],
+                  ["selfcheck", t.selfcheck],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setTab(value)}
+                  className={cn(
+                    "-mb-px border-b-2 pb-2 transition-colors",
+                    tab === value
+                      ? "border-primary font-medium text-primary"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="py-4">
+              {tab === "snapshots" && (
+                <div className="space-y-2">
+                  {snapshots.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      {t.noSnapshots}
+                    </p>
+                  )}
+                  {snapshots.map((snapshot) => (
+                    <div
+                      key={snapshot.name}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate">{snapshot.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {(snapshot.size / 1024 / 1024).toFixed(1)}MB
+                        </span>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-primary"
+                        disabled={!canOperate}
+                        onClick={async () => {
+                          if (
+                            await ask.confirm({
+                              title: t.rollbackTitle,
+                              description: t.rollbackBody,
+                              confirmLabel: t.rollback,
+                            })
+                          ) {
+                            await api.restoreSnapshot(profile.id, snapshot.name);
+                            toast.success(t.rolledBack);
+                            await onChanged();
+                          }
+                        }}
+                      >
+                        {t.rollback}
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!canOperate}
+                    onClick={async () => {
+                      const label = await ask.prompt({
+                        title: t.snapshotTitle,
+                        description: t.snapshotBody,
+                        label: t.snapshotLabel,
+                        initial: "manual",
+                        confirmLabel: t.saveSnapshot,
+                      });
+                      if (label === null) return;
+                      await api.createSnapshot(profile.id, label);
+                      const data = await api.snapshots(profile.id);
+                      setSnapshots(data.snapshots);
+                      toast.success(t.snapshotDone);
+                    }}
+                  >
+                    <Camera /> {t.newSnapshot}
+                  </Button>
+                </div>
+              )}
+              {tab === "logs" && (
+                <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
+                  {logs || "—"}
+                </pre>
+              )}
+              {tab === "selfcheck" && (
+                <div className="space-y-2">
+                  {checks.map((check) => (
+                    <div
+                      key={check.name}
+                      className="flex items-center justify-between gap-3 text-sm"
+                    >
+                      <span className="font-medium">{check.name}</span>
+                      <span className="truncate text-muted-foreground">
+                        {check.detail}
+                      </span>
+                      <Badge
+                        className={cn(
+                          check.status === "pass" &&
+                            "bg-emerald-600 text-white hover:bg-emerald-600",
+                          check.status === "fail" &&
+                            "bg-destructive text-white hover:bg-destructive",
+                        )}
+                        variant={check.status === "warn" ? "secondary" : "default"}
+                      >
+                        {check.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
   );
 }
 
