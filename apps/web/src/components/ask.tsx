@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n";
 
 interface AskRequest {
   title: string;
@@ -55,6 +56,7 @@ export function useAsk(): AskApi {
 
 /** Human-friendly replacement for window.confirm / window.prompt. */
 export function AskProvider({ children }: { children: ReactNode }) {
+  const { t } = useT();
   const [request, setRequest] = useState<AskRequest | null>(null);
   const [value, setValue] = useState("");
   const requestRef = useRef<AskRequest | null>(null);
@@ -128,7 +130,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
           )}
           <DialogFooter>
             <Button variant="ghost" onClick={() => close(null)}>
-              先不
+              {t.cancel}
             </Button>
             <Button
               variant={request?.destructive ? "destructive" : "default"}
