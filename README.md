@@ -40,3 +40,28 @@ See DESIGN.md and docs/adr/.
 
 AGPL-3.0 with commercial dual licensing. See LICENSE and NOTICE.
 The hosted cloud edition is a separate proprietary product.
+
+## MCP
+
+The agent exposes an MCP server (Streamable HTTP) at `POST /mcp`,
+authenticated with the API key from `deploy/.env`:
+
+```bash
+claude mcp add --transport http farpane \
+  https://your-host.example.com/mcp \
+  --header "Authorization: Bearer <API_KEY>"
+```
+
+Tools cover profile management plus page operation
+(snapshot/click/type/scroll/wait/tabs/downloads/upload).
+Page operations refuse while a human holds the control lease.
+
+## Known limitations
+
+- WebGL reports SwiftShader (no GPU in the profile container);
+  the fingerprint self-check flags this honestly.
+- Fonts cover Latin/CJK/emoji basics, not a full Windows set.
+- One host per agent; multi-host federation is a cloud-edition
+  feature.
+- Registry stores proxy/VNC secrets in the data volume; protect
+  backups, prefer encrypted backup downloads.

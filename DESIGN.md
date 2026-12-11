@@ -16,8 +16,8 @@ farpane (Go binary, this repo)
   internal/audit       append-only audit log
   internal/httpapi     REST API (AIP-style), takeover/CDP proxy,
                        embedded web UI
-  internal/mcp         MCP server (Streamable HTTP)
-apps/web/              management UI source (Vite + React + shadcn/ui)
+  internal/httpapi/mcp.go  MCP server (Streamable HTTP)
+apps/web/              management UI source (Vite + React + Material UI)
 internal/webui/        built UI assets, embedded via go:embed
 image/browser/         fingerprint-chromium profile image
 deploy/                compose + install assets
@@ -32,11 +32,13 @@ deploy/                compose + install assets
 - Watch mode is server-enforced view-only VNC; control mode holds
   a lease that drops CDP and pauses MCP page operations.
 
-## Visual design (Stitch)
+## Visual design (Material)
 
-Design authority: Stitch project "Farpane Console"
-(projects/13977723468045011699), screens: console + login.
-Deep ink-blue canvas (#0A0F1C), sky azure accent (#38BDF8),
-soft rounded cards with hairline borders, translucent status
-pills with pulsing dot for AI activity, greeting header with
-status filter chips, friendly Chinese copy throughout.
+Material UI (MUI) component system, Roboto typeface.
+Navigation drawer + app bar shell; profile cards (default) or
+table list; right detail drawer with snapshots/logs/self-check
+tabs. Dark ink-blue canvas, sky accent, status chips
+(AI working = green, human control = amber, idle = blue,
+stopped = grey). Copy is short and plain in both zh-CN and en;
+locale follows the browser on first visit, then local storage.
+View mode (grid/list) and theme also persist locally.
