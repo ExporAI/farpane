@@ -5,9 +5,7 @@ package main
 
 import (
 	"context"
-	"embed"
 	"fmt"
-	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -25,10 +23,8 @@ import (
 	"github.com/ExporAI/farpane/internal/profile"
 	"github.com/ExporAI/farpane/internal/store"
 	"github.com/ExporAI/farpane/internal/watchdog"
+	"github.com/ExporAI/farpane/internal/webui"
 )
-
-//go:embed web
-var webFiles embed.FS
 
 var version = "dev"
 
@@ -67,7 +63,7 @@ func run() error {
 		Cfg: cfg, Store: st, Docker: docker, Geo: detector,
 		Lease: leases, Audit: auditLog,
 	}
-	uiRoot, err := fs.Sub(webFiles, "web")
+	ui, err := webui.Handler()
 	if err != nil {
 		return err
 	}
@@ -76,7 +72,7 @@ func run() error {
 		Geo: detector, Lease: leases,
 		Auth:  auth.NewService(cfg.AdminPassword, cfg.APIKey),
 		Audit: auditLog,
-		UI:    http.FileServer(http.FS(uiRoot)),
+		UI:    ui,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(),
 		syscall.SIGINT, syscall.SIGTERM)

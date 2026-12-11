@@ -9,8 +9,8 @@ export default defineConfig({
     alias: { "@": path.resolve(__dirname, "./src") },
   },
   build: {
-    // Embedded into the Go binary via go:embed.
-    outDir: "../cmd/farpane/web",
+    // Embedded into the Go binary via internal/webui go:embed.
+    outDir: "../../internal/webui/dist",
     emptyOutDir: true,
   },
   server: {

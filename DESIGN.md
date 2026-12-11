@@ -17,7 +17,8 @@ farpane (Go binary, this repo)
   internal/httpapi     REST API (AIP-style), takeover/CDP proxy,
                        embedded web UI
   internal/mcp         MCP server (Streamable HTTP)
-web/                   management UI (embedded via go:embed)
+apps/web/              management UI source (Vite + React + shadcn/ui)
+internal/webui/        built UI assets, embedded via go:embed
 image/browser/         fingerprint-chromium profile image
 deploy/                compose + install assets
 ```
