@@ -136,7 +136,7 @@ function Login({ onDone }: { onDone: () => void }) {
         <CardContent className="space-y-6 pt-8">
           <div className="space-y-1 text-center">
             <div className="text-3xl font-bold tracking-tight">
-              far<span className="text-primary">pane</span>
+              Far<span className="text-primary">pane</span>
             </div>
             <p className="text-sm text-muted-foreground">
               {t.tagline}
@@ -302,7 +302,7 @@ function Console({
       {/* Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-border bg-card/40 md:flex">
         <div className="px-5 py-5 text-xl font-bold tracking-tight">
-          far<span className="text-primary">pane</span>
+          Far<span className="text-primary">pane</span>
         </div>
         <nav className="flex-1 space-y-1 px-3">
           <button
@@ -401,7 +401,7 @@ function Console({
           <>
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <div className="mr-1 md:hidden text-lg font-bold">
-            far<span className="text-primary">pane</span>
+            Far<span className="text-primary">pane</span>
           </div>
           <h1 className="text-xl font-semibold tracking-tight">{t.browsers}</h1>
           <span className="text-sm text-muted-foreground">
