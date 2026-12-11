@@ -117,6 +117,8 @@ export const api = {
     }>("/api/users"),
   createUser: (body: Record<string, unknown>) =>
     request("/api/users", { method: "POST", body: JSON.stringify(body) }),
+  updateUser: (body: Record<string, unknown>) =>
+    request("/api/users", { method: "PATCH", body: JSON.stringify(body) }),
   deleteUser: (username: string) =>
     request("/api/users", {
       method: "DELETE",

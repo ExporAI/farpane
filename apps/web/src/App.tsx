@@ -204,7 +204,7 @@ function Console({
   const [view, setView] = useState<"list" | "grid">("list");
   const [selected, setSelected] = useState<Profile | null>(null);
   const [creating, setCreating] = useState(false);
-  const [managingUsers, setManagingUsers] = useState(false);
+  const [page, setPage] = useState<"browsers" | "users">("browsers");
   const [helping, setHelping] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
   const canOperate = user.role !== "viewer";
@@ -299,7 +299,15 @@ function Console({
           far<span className="text-primary">pane</span>
         </div>
         <nav className="flex-1 space-y-1 px-3">
-          <button className="flex w-full items-center gap-2.5 rounded-lg bg-primary/12 px-3 py-2 text-sm font-medium text-primary">
+          <button
+            onClick={() => setPage("browsers")}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+              page === "browsers"
+                ? "bg-primary/12 font-medium text-primary"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
             <MonitorPlay className="size-4" /> {t.browsers}
             <span className="ml-auto text-xs text-muted-foreground">
               {profiles?.length ?? ""}
@@ -307,8 +315,13 @@ function Console({
           </button>
           {isAdmin && (
             <button
-              onClick={() => setManagingUsers(true)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              onClick={() => setPage("users")}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                page === "users"
+                  ? "bg-primary/12 font-medium text-primary"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
             >
               <Users className="size-4" /> {t.users}
             </button>
@@ -376,6 +389,10 @@ function Console({
 
       {/* Main */}
       <main className="min-w-0 flex-1 px-4 py-5 sm:px-6">
+        {page === "users" && isAdmin ? (
+          <UsersPage profiles={profiles ?? []} />
+        ) : (
+          <>
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <div className="mr-1 md:hidden text-lg font-bold">
             far<span className="text-primary">pane</span>
@@ -499,6 +516,8 @@ function Console({
             ))}
           </div>
         )}
+          </>
+        )}
       </main>
 
       {selected && (
@@ -527,10 +546,6 @@ function Console({
           </div>
         </DialogContent>
       </Dialog>
-      <UsersDialog
-        open={managingUsers}
-        onClose={() => setManagingUsers(false)}
-      />
     </div>
   );
 }
@@ -1561,103 +1576,300 @@ function CreateDialog({
   );
 }
 
-function UsersDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+function UsersPage({ profiles }: { profiles: Profile[] }) {
+  const { t } = useT();
+  const ask = useAsk();
   const [users, setUsers] = useState<
     { username: string; role: string; profiles: string[] }[]
   >([]);
+  const [editing, setEditing] = useState<{
+    username: string;
+    password: string;
+    role: string;
+    allBrowsers: boolean;
+    selected: string[];
+    isNew: boolean;
+  } | null>(null);
 
-  const ask = useAsk();
-  const { t } = useT();
   const load = useCallback(async () => {
     const data = await api.users();
     setUsers(data.users);
   }, []);
-
   useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
+    void load();
+  }, [load]);
+
+  const roleLabel = (role: string) =>
+    role === "admin"
+      ? t.roleAdmin
+      : role === "operator"
+        ? t.roleOperator
+        : t.roleViewer;
+
+  async function save() {
+    if (!editing) return;
+    const body = {
+      username: editing.username,
+      password: editing.password || undefined,
+      role: editing.role,
+      profiles: editing.allBrowsers ? ["*"] : editing.selected,
+    };
+    try {
+      if (editing.isNew) {
+        await api.createUser(body);
+        toast.success(t.userCreated);
+      } else {
+        await api.updateUser(body);
+        toast.success(t.saved);
+      }
+      setEditing(null);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t.actionFailed);
+    }
+  }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t.usersTitle}</DialogTitle>
-          <DialogDescription>
-            {t.usersBody}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2">
-          {users.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t.noUsers}
-            </p>
-          )}
-          {users.map((u) => (
-            <div
-              key={u.username}
-              className="flex items-center justify-between text-sm"
-            >
-              <span>
-                {u.username} <Badge variant="secondary">{u.role}</Badge>
+    <div>
+      <div className="mb-5 flex items-center gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">{t.users}</h1>
+        <span className="text-sm text-muted-foreground">{t.usersBody}</span>
+        <Button
+          size="sm"
+          className="ml-auto"
+          onClick={() =>
+            setEditing({
+              username: "",
+              password: "",
+              role: "operator",
+              allBrowsers: true,
+              selected: [],
+              isNew: true,
+            })
+          }
+        >
+          <Plus /> {t.newUser}
+        </Button>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card/40">
+        <div className="grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground">
+          <span>{t.username}</span>
+          <span>{t.userRole}</span>
+          <span>{t.accessibleBrowsers}</span>
+          <span className="text-right">{t.actions}</span>
+        </div>
+        <div className="grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 border-b border-border px-4 py-3">
+          <span className="flex items-center gap-2.5 font-medium">
+            <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+              A
+            </span>
+            admin
+          </span>
+          <span>
+            <Badge>{t.roleAdmin}</Badge>
+          </span>
+          <span className="text-sm text-muted-foreground">{t.allBrowsers}</span>
+          <span />
+        </div>
+        {users.length === 0 && (
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+            {t.noUsers}
+          </p>
+        )}
+        {users.map((u, index) => (
+          <div
+            key={u.username}
+            className={cn(
+              "grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 px-4 py-3 transition-colors hover:bg-accent/40",
+              index < users.length - 1 && "border-b border-border",
+            )}
+          >
+            <span className="flex items-center gap-2.5 font-medium">
+              <span className="flex size-7 items-center justify-center rounded-full bg-accent text-xs font-semibold">
+                {u.username.slice(0, 1).toUpperCase()}
               </span>
+              {u.username}
+            </span>
+            <span>
+              <Badge variant="secondary">{roleLabel(u.role)}</Badge>
+            </span>
+            <span className="truncate text-sm text-muted-foreground">
+              {u.profiles.includes("*")
+                ? t.allBrowsers
+                : profiles
+                    .filter((p) => u.profiles.includes(p.id))
+                    .map((p) => p.name)
+                    .join(", ") || "—"}
+            </span>
+            <span className="flex justify-end gap-1">
               <Button
                 size="sm"
                 variant="ghost"
+                onClick={() =>
+                  setEditing({
+                    username: u.username,
+                    password: "",
+                    role: u.role,
+                    allBrowsers: u.profiles.includes("*"),
+                    selected: u.profiles.filter((p) => p !== "*"),
+                    isNew: false,
+                  })
+                }
+              >
+                {t.edit}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
                 onClick={async () => {
-                  await api.deleteUser(u.username);
-                  await load();
+                  if (
+                    await ask.confirm({
+                      title: t.deleteUserTitle(u.username),
+                      description: t.deleteUserBody,
+                      confirmLabel: t.delete,
+                      destructive: true,
+                    })
+                  ) {
+                    await api.deleteUser(u.username);
+                    toast.success(t.userDeleted);
+                    await load();
+                  }
                 }}
               >
-                <Trash2 />
+                {t.delete}
               </Button>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <Dialog open={editing !== null} onOpenChange={(v) => !v && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing?.isNew ? t.newUser : t.editUser}</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="u-name">{t.username}</Label>
+                <Input
+                  id="u-name"
+                  value={editing.username}
+                  disabled={!editing.isNew}
+                  onChange={(e) =>
+                    setEditing({ ...editing, username: e.target.value })
+                  }
+                  autoFocus={editing.isNew}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="u-pass">
+                  {editing.isNew ? t.password : t.resetPassword}
+                </Label>
+                <Input
+                  id="u-pass"
+                  type="password"
+                  value={editing.password}
+                  placeholder={editing.isNew ? t.userPassword : t.resetPasswordHint}
+                  onChange={(e) =>
+                    setEditing({ ...editing, password: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{t.userRole}</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ["viewer", t.roleViewer, t.roleViewerDesc],
+                      ["operator", t.roleOperator, t.roleOperatorDesc],
+                      ["admin", t.roleAdmin, t.roleAdminDesc],
+                    ] as const
+                  ).map(([value, label, desc]) => (
+                    <button
+                      key={value}
+                      onClick={() => setEditing({ ...editing, role: value })}
+                      className={cn(
+                        "rounded-lg border p-3 text-left transition-colors",
+                        editing.role === value
+                          ? "border-primary bg-primary/10"
+                          : "border-border hover:bg-accent/50",
+                      )}
+                    >
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {desc}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>{t.accessibleBrowsers}</Label>
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    {t.allBrowsers}
+                    <Switch
+                      checked={editing.allBrowsers}
+                      onCheckedChange={(v) =>
+                        setEditing({ ...editing, allBrowsers: v })
+                      }
+                    />
+                  </label>
+                </div>
+                {!editing.allBrowsers && (
+                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
+                    {profiles.map((p) => {
+                      const checked = editing.selected.includes(p.id);
+                      return (
+                        <label
+                          key={p.id}
+                          className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent/50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setEditing({
+                                ...editing,
+                                selected: checked
+                                  ? editing.selected.filter((id) => id !== p.id)
+                                  : [...editing.selected, p.id],
+                              })
+                            }
+                            className="size-4 accent-sky-500"
+                          />
+                          {p.name}
+                          <span className="text-xs text-muted-foreground">
+                            {p.timezone}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setEditing(null)}>
+                  {t.cancel}
+                </Button>
+                <Button
+                  onClick={save}
+                  disabled={
+                    !editing.username ||
+                    (editing.isNew && editing.password.length < 10)
+                  }
+                >
+                  {editing.isNew ? t.createUser : t.save}
+                </Button>
+              </DialogFooter>
             </div>
-          ))}
-        </div>
-        <DialogFooter>
-          <Button
-            onClick={async () => {
-              const username = await ask.prompt({
-                title: t.newUser,
-                label: t.username,
-                confirmLabel: t.next,
-              });
-              if (!username) return;
-              const password = await ask.prompt({
-                title: t.password,
-                description: t.userPassword,
-                label: t.password,
-                password: true,
-                confirmLabel: t.next,
-              });
-              if (!password) return;
-              const role =
-                (await ask.prompt({
-                  title: t.userRole,
-                  description:
-                    t.userRoleBody,
-                  label: t.userRole,
-                  initial: "operator",
-                  confirmLabel: t.createUser,
-                })) ?? "viewer";
-              try {
-                await api.createUser({ username, password, role });
-                await load();
-                toast.success(t.userCreated);
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : t.createFailed);
-              }
-            }}
-          >
-            <Plus /> {t.newUser}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
+
