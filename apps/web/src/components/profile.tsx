@@ -324,7 +324,7 @@ export function ProfileCard({
               startIcon={<PanTool />}
               disabled={!canOperate}
               onClick={() => openTakeover("control")}
-              sx={{ flex: 1 }}
+              sx={{ flex: 1, whiteSpace: "nowrap" }}
             >
               {t.takeover}
             </Button>

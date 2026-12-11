@@ -8,7 +8,7 @@ One profile = one container = one fingerprint identity. Login
 state lives in a volume and survives restarts, upgrades, and
 snapshot rollback.
 
-![Farpane login](docs/assets/login.jpg)
+![Farpane console](docs/assets/console.jpg)
 
 ## Quick start
 
