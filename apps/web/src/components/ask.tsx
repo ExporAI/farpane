@@ -1,145 +1,116 @@
 import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  TextField,
+} from "@mui/material";
+import {
   createContext,
-  type ReactNode,
   useCallback,
   useContext,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 
-interface AskRequest {
+interface AskOptions {
   title: string;
   description?: string;
-  confirmLabel: string;
+  confirmLabel?: string;
   destructive?: boolean;
-  prompt?: { label: string; placeholder?: string; initial?: string; password?: boolean };
-  resolve: (value: string | null) => void;
+  label?: string;
+  initial?: string;
+  placeholder?: string;
+  password?: boolean;
 }
 
-interface AskApi {
-  confirm: (options: {
-    title: string;
-    description?: string;
-    confirmLabel?: string;
-    destructive?: boolean;
-  }) => Promise<boolean>;
-  prompt: (options: {
-    title: string;
-    description?: string;
-    label: string;
-    placeholder?: string;
-    initial?: string;
-    password?: boolean;
-    confirmLabel?: string;
-  }) => Promise<string | null>;
+interface AskContextValue {
+  confirm: (options: AskOptions) => Promise<boolean>;
+  prompt: (options: AskOptions) => Promise<string | null>;
 }
 
-const AskContext = createContext<AskApi | null>(null);
+const AskContext = createContext<AskContextValue>({
+  confirm: async () => false,
+  prompt: async () => null,
+});
 
-export function useAsk(): AskApi {
-  const api = useContext(AskContext);
-  if (!api) throw new Error("useAsk outside AskProvider");
-  return api;
+export function useAsk() {
+  return useContext(AskContext);
 }
 
-/** Human-friendly replacement for window.confirm / window.prompt. */
 export function AskProvider({ children }: { children: ReactNode }) {
   const { t } = useT();
-  const [request, setRequest] = useState<AskRequest | null>(null);
-  const [value, setValue] = useState("");
-  const requestRef = useRef<AskRequest | null>(null);
+  const [state, setState] = useState<{
+    options: AskOptions;
+    withInput: boolean;
+    value: string;
+  } | null>(null);
+  const resolver = useRef<((value: never) => void) | null>(null);
 
-  const open = useCallback((req: Omit<AskRequest, "resolve">) => {
-    return new Promise<string | null>((resolve) => {
-      const full = { ...req, resolve };
-      requestRef.current = full;
-      setValue(req.prompt?.initial ?? "");
-      setRequest(full);
-    });
-  }, []);
-
-  const api: AskApi = {
-    confirm: async (options) =>
-      (await open({
-        title: options.title,
-        description: options.description,
-        confirmLabel: options.confirmLabel ?? "确定",
-        destructive: options.destructive,
-      })) !== null,
-    prompt: (options) =>
-      open({
-        title: options.title,
-        description: options.description,
-        confirmLabel: options.confirmLabel ?? "确定",
-        prompt: {
-          label: options.label,
-          placeholder: options.placeholder,
-          initial: options.initial,
-          password: options.password,
-        },
+  const open = useCallback(
+    (options: AskOptions, withInput: boolean) =>
+      new Promise<never>((resolve) => {
+        resolver.current = resolve;
+        setState({ options, withInput, value: options.initial ?? "" });
       }),
+    [],
+  );
+
+  const close = (value: unknown) => {
+    resolver.current?.(value as never);
+    resolver.current = null;
+    setState(null);
   };
 
-  function close(result: string | null) {
-    requestRef.current?.resolve(result);
-    requestRef.current = null;
-    setRequest(null);
-  }
-
   return (
-    <AskContext.Provider value={api}>
+    <AskContext.Provider
+      value={{
+        confirm: (options) => open(options, false) as Promise<boolean>,
+        prompt: (options) => open(options, true) as Promise<string | null>,
+      }}
+    >
       {children}
-      <Dialog open={request !== null} onOpenChange={(v) => !v && close(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{request?.title}</DialogTitle>
-            {request?.description && (
-              <DialogDescription>{request.description}</DialogDescription>
-            )}
-          </DialogHeader>
-          {request?.prompt && (
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                close(value);
-              }}
-            >
-              <Label htmlFor="ask-input">{request.prompt.label}</Label>
-              <Input
-                id="ask-input"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                placeholder={request.prompt.placeholder}
-                type={request.prompt.password ? "password" : "text"}
-                autoFocus
-              />
-            </form>
-          )}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => close(null)}>
-              {t.cancel}
-            </Button>
-            <Button
-              variant={request?.destructive ? "destructive" : "default"}
-              onClick={() => close(request?.prompt ? value : "")}
-            >
-              {request?.confirmLabel}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+      <Dialog open={state !== null} onClose={() => close(state?.withInput ? null : false)} fullWidth maxWidth="xs">
+        {state && (
+          <>
+            <DialogTitle>{state.options.title}</DialogTitle>
+            <DialogContent>
+              {state.options.description && (
+                <DialogContentText sx={{ mb: state.withInput ? 2 : 0 }}>
+                  {state.options.description}
+                </DialogContentText>
+              )}
+              {state.withInput && (
+                <TextField
+                  autoFocus
+                  fullWidth
+                  label={state.options.label}
+                  placeholder={state.options.placeholder}
+                  type={state.options.password ? "password" : "text"}
+                  value={state.value}
+                  onChange={(e) => setState({ ...state, value: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && close(state.value)}
+                />
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => close(state.withInput ? null : false)}>
+                {t.cancel}
+              </Button>
+              <Button
+                variant="contained"
+                color={state.options.destructive ? "error" : "primary"}
+                onClick={() => close(state.withInput ? state.value : true)}
+              >
+                {state.options.confirmLabel ?? t.confirm}
+              </Button>
+            </DialogActions>
+          </>
+        )}
       </Dialog>
     </AskContext.Provider>
   );

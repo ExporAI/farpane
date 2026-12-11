@@ -1,75 +1,136 @@
 import {
-  Bot,
-  Camera,
-  CircleStop,
-  Copy,
-  Eye,
-  Globe,
-  HardDrive,
-  History,
-  Loader2,
-  LogOut,
-  MonitorPlay,
-  Moon,
-  MoreHorizontal,
-  Play,
-  Plus,
-  RefreshCw,
-  ScrollText,
-  ShieldCheck,
-  Sun,
-  Trash2,
-  Users,
-  CircleHelp,
-  LayoutGrid,
-  Rows3,
-  X,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+  Add,
+  Backup,
+  CameraAlt,
+  ContentCopy,
+  DarkMode,
+  Delete,
+  GridView,
+  HelpOutlined,
+  Language,
+  LightMode,
+  Logout,
+  Menu as MenuIcon,
+  Monitor,
+  MoreVert,
+  People,
+  PlayArrow,
+  Refresh,
+  Restore,
+  StopCircle,
+  ViewList,
+  Visibility,
+  VisibilityOff,
+  PanTool,
+  Close,
+  Search,
+} from "@mui/icons-material";
 import {
+  AppBar,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardActions,
+  CardContent,
+  CardMedia,
+  Checkbox,
+  Chip,
+  CssBaseline,
   Dialog,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { type Profile, type User, api } from "@/lib/api";
-import { cn } from "@/lib/utils";
+  Divider,
+  Drawer,
+  Fab,
+  FormControlLabel,
+  IconButton,
+  InputAdornment,
+  LinearProgress,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Paper,
+  Skeleton,
+  Snackbar,
+  Switch,
+  Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Tabs,
+  TextField,
+  ThemeProvider,
+  ToggleButton,
+  ToggleButtonGroup,
+  Toolbar,
+  Tooltip,
+  Typography,
+  createTheme,
+  useMediaQuery,
+} from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAsk } from "@/components/ask";
+import { api, type Profile, type User } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { Languages } from "lucide-react";
 
-function useTheme() {
-  const [dark, setDark] = useState(
-    () => localStorage.getItem("farpane-theme") !== "light",
-  );
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("farpane-theme", dark ? "dark" : "light");
-  }, [dark]);
-  return { dark, toggle: () => setDark((v) => !v) };
+const drawerWidth = 248;
+
+function useToast() {
+  const [toast, setToast] = useState<{ message: string; severity: "success" | "error" | "info" } | null>(null);
+  return {
+    toast,
+    show: (message: string, severity: "success" | "error" | "info" = "success") =>
+      setToast({ message, severity }),
+    close: () => setToast(null),
+  };
 }
+type Toast = ReturnType<typeof useToast>;
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const theme = useTheme();
+  const [dark, setDark] = useState(
+    () => localStorage.getItem("farpane-theme") !== "light",
+  );
+  const theme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          mode: dark ? "dark" : "light",
+          primary: { main: dark ? "#7dd3fc" : "#0284c7" },
+          secondary: { main: "#34d399" },
+          background: dark
+            ? { default: "#0b1220", paper: "#111a2e" }
+            : { default: "#f4f6fb", paper: "#ffffff" },
+        },
+        shape: { borderRadius: 14 },
+        typography: {
+          fontFamily:
+            'Roboto, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+        },
+        components: {
+          MuiButton: { styleOverrides: { root: { textTransform: "none" } } },
+          MuiCard: {
+            styleOverrides: {
+              root: {
+                border: "1px solid",
+                borderColor: dark ? "rgba(148,163,184,.16)" : "rgba(15,23,42,.08)",
+                boxShadow: "none",
+              },
+            },
+          },
+        },
+      }),
+    [dark],
+  );
 
   useEffect(() => {
     api
@@ -78,112 +139,176 @@ export default function App() {
       .catch(() => setUser(null));
   }, []);
 
-  if (user === undefined) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-  if (user === null) {
-    return <Login onDone={() => api.me().then((d) => setUser(d.user))} />;
-  }
+  const toggleTheme = () => {
+    setDark((value) => {
+      localStorage.setItem("farpane-theme", value ? "light" : "dark");
+      return !value;
+    });
+  };
+
   return (
-    <Console
-      user={user}
-      dark={theme.dark}
-      onToggleTheme={theme.toggle}
-      onLogout={async () => {
-        await api.logout().catch(() => undefined);
-        setUser(null);
-      }}
-    />
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {user === undefined ? (
+        <LinearProgress />
+      ) : user === null ? (
+        <Login dark={dark} onToggleTheme={toggleTheme} onLogin={setUser} />
+      ) : (
+        <Console
+          user={user}
+          dark={dark}
+          onToggleTheme={toggleTheme}
+          onLogout={async () => {
+            await api.logout();
+            setUser(null);
+          }}
+        />
+      )}
+    </ThemeProvider>
   );
 }
 
-function Login({ onDone }: { onDone: () => void }) {
-  const { t, locale, setLocale } = useT();
+function Wordmark({ size = 22 }: { size?: number }) {
+  return (
+    <Typography sx={{ fontSize: size, fontWeight: 700, letterSpacing: -0.5 }}>
+      Far<Box component="span" sx={{ color: "primary.main" }}>pane</Box>
+    </Typography>
+  );
+}
+
+function LocaleButton() {
+  const { locale, setLocale } = useT();
+  return (
+    <Button
+      size="small"
+      color="inherit"
+      startIcon={<Language />}
+      onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}
+    >
+      {locale === "zh-CN" ? "EN" : "中文"}
+    </Button>
+  );
+}
+
+function Login({
+  dark,
+  onToggleTheme,
+  onLogin,
+}: {
+  dark: boolean;
+  onToggleTheme: () => void;
+  onLogin: (user: User) => void;
+}) {
+  const { t } = useT();
+  const toast = useToast();
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setError("");
     try {
-      await api.login(username, password);
-      onDone();
+      const data = await api.login(username, password);
+      onLogin(data.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.loginFailed);
+      toast.show(err instanceof Error ? err.message : t.loginFailed, "error");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_45%,rgba(56,189,248,0.14),transparent_70%)]" />
-      <button
-        onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}
-        className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <Languages className="size-4" /> {locale === "zh-CN" ? "EN" : "中文"}
-      </button>
-      <Card className="relative w-full max-w-sm rounded-2xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
-        <CardContent className="space-y-6 pt-8">
-          <div className="space-y-1 text-center">
-            <div className="text-3xl font-bold tracking-tight">
-              Far<span className="text-primary">pane</span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t.tagline}
-            </p>
-          </div>
-          <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">{t.username}</Label>
-              <Input
-                id="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">{t.password}</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  placeholder={t.passwordPlaceholder}
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  aria-label={showPassword ? t.hidePassword : t.showPassword}
-                >
-                  <Eye className="size-4" />
-                </button>
-              </div>
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy && <Loader2 className="animate-spin" />}
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        p: 2,
+        background: (theme) =>
+          `radial-gradient(720px 420px at 50% -10%, ${
+            theme.palette.mode === "dark"
+              ? "rgba(56,189,248,.16)"
+              : "rgba(56,189,248,.18)"
+          }, transparent 65%)`,
+      }}
+    >
+      <Box sx={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 0.5 }}>
+        <LocaleButton />
+        <IconButton onClick={onToggleTheme}>
+          {dark ? <LightMode /> : <DarkMode />}
+        </IconButton>
+      </Box>
+      <Card sx={{ width: "100%", maxWidth: 400, p: 1 }}>
+        <CardContent>
+          <Wordmark size={30} />
+          <Typography color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
+            {t.tagline}
+          </Typography>
+          <Box component="form" onSubmit={submit} sx={{ display: "grid", gap: 2 }}>
+            <TextField
+              label={t.username}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              fullWidth
+            />
+            <TextField
+              label={t.password}
+              type={show ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t.passwordPlaceholder}
+              autoComplete="current-password"
+              fullWidth
+              autoFocus
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        edge="end"
+                        aria-label={show ? t.hidePassword : t.showPassword}
+                        onClick={() => setShow(!show)}
+                      >
+                        {show ? <VisibilityOff /> : <Visibility />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <Button type="submit" variant="contained" size="large" disabled={busy || !password}>
               {t.login}
             </Button>
-          </form>
+          </Box>
         </CardContent>
       </Card>
-    </div>
+      <ToastBar toast={toast} />
+    </Box>
   );
+}
+
+function ToastBar({ toast }: { toast: Toast }) {
+  return (
+    <Snackbar
+      open={toast.toast !== null}
+      autoHideDuration={4000}
+      onClose={toast.close}
+      message={toast.toast?.message}
+      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+    />
+  );
+}
+
+function statusChip(profile: Profile, t: ReturnType<typeof useT>["t"]) {
+  if (!profile.running) return { label: t.stopped, color: "default" as const };
+  if (profile.controller === "automation")
+    return { label: t.aiWorking, color: "success" as const };
+  if (profile.controller === "human")
+    return { label: t.humanControl, color: "warning" as const };
+  return { label: t.idle, color: "info" as const };
 }
 
 function Console({
@@ -197,56 +322,64 @@ function Console({
   onToggleTheme: () => void;
   onLogout: () => void;
 }) {
-  const { t, locale, setLocale } = useT();
+  const { t } = useT();
+  const ask = useAsk();
+  const toast = useToast();
+  const isMobile = useMediaQuery("(max-width:900px)");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [page, setPage] = useState<"browsers" | "users">("browsers");
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [view, setViewState] = useState<"list" | "grid">(() =>
     localStorage.getItem("farpane-view") === "list" ? "list" : "grid",
   );
+  const [selected, setSelected] = useState<Profile | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const restoreRef = useRef<HTMLInputElement>(null);
+  const isAdmin = user.role === "admin";
+  const canOperate = user.role !== "viewer";
+
   const setView = (next: "list" | "grid") => {
     localStorage.setItem("farpane-view", next);
     setViewState(next);
   };
-  const [selected, setSelected] = useState<Profile | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [page, setPage] = useState<"browsers" | "users">("browsers");
-  const [helping, setHelping] = useState(false);
-  const restoreRef = useRef<HTMLInputElement>(null);
-  const canOperate = user.role !== "viewer";
-  const isAdmin = user.role === "admin";
 
   const refresh = useCallback(async () => {
     try {
       const data = await api.profiles();
       setProfiles(data.profiles);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.loadFailed);
+      toast.show(err instanceof Error ? err.message : t.loadFailed, "error");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 15000);
+    const timer = setInterval(refresh, 8000);
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const visible = (profiles ?? []).filter((p) => {
-    const needle = filter.toLowerCase();
-    const matchesText =
-      p.name.toLowerCase().includes(needle) ||
-      p.timezone.toLowerCase().includes(needle) ||
-      (p.tags ?? []).some((t) => t.toLowerCase().includes(needle));
+  const running = profiles?.filter((p) => p.running).length ?? 0;
+  const visible = (profiles ?? []).filter((profile) => {
+    const query = filter.trim().toLowerCase();
+    const matchesQuery =
+      !query ||
+      profile.name.toLowerCase().includes(query) ||
+      (profile.tags ?? []).some((tag) => tag.toLowerCase().includes(query)) ||
+      profile.timezone.toLowerCase().includes(query);
     const matchesStatus =
       statusFilter === "all" ||
-      (statusFilter === "automation" && p.controller === "automation") ||
-      (statusFilter === "idle" && p.running && p.controller === "idle") ||
-      (statusFilter === "stopped" && !p.running);
-    return matchesText && matchesStatus;
+      (statusFilter === "stopped" && !profile.running) ||
+      (statusFilter === "automation" && profile.controller === "automation") ||
+      (statusFilter === "idle" &&
+        profile.running &&
+        profile.controller !== "automation");
+    return matchesQuery && matchesStatus;
   });
-  const running = (profiles ?? []).filter((p) => p.running).length;
 
-  const ask = useAsk();
   async function backup() {
     const password = await ask.prompt({
       title: t.backupTitle,
@@ -257,279 +390,374 @@ function Console({
     });
     if (password === null) return;
     try {
-      const res = await fetch("/api/backup", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
+      const blob = password
+        ? await api.backupEncrypted(password)
+        : await api.backupPlain();
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `farpane-backup-${new Date().toISOString().slice(0, 10)}.tar.gz${password ? ".enc" : ""}`;
-      a.click();
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = password ? "farpane-backup.tar.gz.enc" : "farpane-backup.tar.gz";
+      link.click();
       URL.revokeObjectURL(url);
-      toast.success(t.backupDone);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.backupFailed);
+      toast.show(t.backupDone);
+    } catch {
+      toast.show(t.backupFailed, "error");
     }
   }
 
   async function restore(file: File) {
-    const password =
-      (await ask.prompt({
-        title: t.restoreTitle,
-        description: t.restoreBody,
-        label: t.restorePassword,
-        password: true,
-        confirmLabel: t.startRestore,
-      })) ?? "";
+    const password = await ask.prompt({
+      title: t.restoreTitle,
+      description: t.restoreBody,
+      label: t.restorePassword,
+      password: true,
+      confirmLabel: t.startRestore,
+    });
+    if (password === null) return;
     try {
-      const data = await api.restore(file, password);
-      toast.success(
-        t.restoreDone((data.restored ?? []).join(", "), (data.skipped ?? []).join(", ")),
+      const result = await api.restore(file, password);
+      toast.show(
+        t.restoreDone(result.restored.join(", "), result.skipped.join(", ")),
       );
-      void refresh();
+      await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.restoreFailed);
+      toast.show(err instanceof Error ? err.message : t.restoreFailed, "error");
     }
   }
 
-  return (
-    <div className="flex min-h-screen">
-      {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-border bg-card/40 md:flex">
-        <div className="px-5 py-5 text-xl font-bold tracking-tight">
-          Far<span className="text-primary">pane</span>
-        </div>
-        <nav className="flex-1 space-y-1 px-3">
-          <button
-            onClick={() => setPage("browsers")}
-            className={cn(
-              "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
-              page === "browsers"
-                ? "bg-primary/12 font-medium text-primary"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
+  const nav = (
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <Box sx={{ px: 3, py: 2.5 }}>
+        <Wordmark />
+      </Box>
+      <List sx={{ px: 1.5, flex: 1 }}>
+        <ListItem disablePadding>
+          <ListItemButton
+            selected={page === "browsers"}
+            onClick={() => {
+              setPage("browsers");
+              setMobileOpen(false);
+            }}
+            sx={{ borderRadius: 3 }}
           >
-            <MonitorPlay className="size-4" /> {t.browsers}
-            <span className="ml-auto text-xs text-muted-foreground">
-              {profiles?.length ?? ""}
-            </span>
-          </button>
-          {isAdmin && (
-            <button
-              onClick={() => setPage("users")}
-              className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
-                page === "users"
-                  ? "bg-primary/12 font-medium text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
+            <ListItemIcon sx={{ minWidth: 40 }}>
+              <Monitor />
+            </ListItemIcon>
+            <ListItemText primary={t.browsers} />
+            <Chip size="small" label={profiles?.length ?? "…"} />
+          </ListItemButton>
+        </ListItem>
+        {isAdmin && (
+          <ListItem disablePadding>
+            <ListItemButton
+              selected={page === "users"}
+              onClick={() => {
+                setPage("users");
+                setMobileOpen(false);
+              }}
+              sx={{ borderRadius: 3 }}
             >
-              <Users className="size-4" /> {t.users}
-            </button>
-          )}
-          {isAdmin && (
-            <>
-              <button
-                onClick={backup}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <HardDrive className="size-4" /> {t.backup}
-              </button>
-              <button
+              <ListItemIcon sx={{ minWidth: 40 }}>
+                <People />
+              </ListItemIcon>
+              <ListItemText primary={t.users} />
+            </ListItemButton>
+          </ListItem>
+        )}
+        {isAdmin && (
+          <>
+            <ListItem disablePadding>
+              <ListItemButton onClick={backup} sx={{ borderRadius: 3 }}>
+                <ListItemIcon sx={{ minWidth: 40 }}>
+                  <Backup />
+                </ListItemIcon>
+                <ListItemText primary={t.backup} />
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding>
+              <ListItemButton
                 onClick={() => restoreRef.current?.click()}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                sx={{ borderRadius: 3 }}
               >
-                <History className="size-4" /> {t.restore}
-              </button>
-              <input
-                ref={restoreRef}
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void restore(file);
-                  e.target.value = "";
+                <ListItemIcon sx={{ minWidth: 40 }}>
+                  <Restore />
+                </ListItemIcon>
+                <ListItemText primary={t.restore} />
+              </ListItemButton>
+            </ListItem>
+            <input
+              ref={restoreRef}
+              type="file"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void restore(file);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+        <ListItem disablePadding>
+          <ListItemButton onClick={() => setHelping(true)} sx={{ borderRadius: 3 }}>
+            <ListItemIcon sx={{ minWidth: 40 }}>
+              <HelpOutlined />
+            </ListItemIcon>
+            <ListItemText primary={t.help} />
+          </ListItemButton>
+        </ListItem>
+      </List>
+      <Divider />
+      <Box sx={{ p: 2, display: "grid", gap: 1.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <LocaleButton />
+          <IconButton onClick={onToggleTheme} size="small">
+            {dark ? <LightMode /> : <DarkMode />}
+          </IconButton>
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Avatar sx={{ width: 34, height: 34, bgcolor: "primary.main", color: "primary.contrastText", fontSize: 14 }}>
+            {user.username.slice(0, 1).toUpperCase()}
+          </Avatar>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+              {user.username}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {user.role}
+            </Typography>
+          </Box>
+          <Tooltip title={t.logout}>
+            <IconButton onClick={onLogout} size="small">
+              <Logout />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+    </Box>
+  );
+
+  return (
+    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+      <AppBar
+        position="fixed"
+        color="inherit"
+        elevation={0}
+        sx={{
+          width: { md: `calc(100% - ${drawerWidth}px)` },
+          ml: { md: `${drawerWidth}px` },
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.default",
+        }}
+      >
+        <Toolbar sx={{ gap: 1.5, flexWrap: "wrap", py: 1 }}>
+          {isMobile && (
+            <IconButton edge="start" onClick={() => setMobileOpen(true)}>
+              <MenuIcon />
+            </IconButton>
+          )}
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            {page === "users" ? t.users : t.browsers}
+          </Typography>
+          {page === "browsers" && (
+            <Typography variant="body2" color="text.secondary">
+              {profiles ? t.summary(profiles.length, running) : "…"}
+            </Typography>
+          )}
+          <Box sx={{ flex: 1 }} />
+          {page === "browsers" && (
+            <>
+              <TextField
+                size="small"
+                placeholder={t.searchPlaceholder}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                sx={{ width: { xs: 160, sm: 240 } }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  },
                 }}
               />
-            </>
-          )}
-          <button
-            onClick={() => setHelping(true)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <CircleHelp className="size-4" /> {t.help}
-          </button>
-        </nav>
-        <div className="space-y-3 border-t border-border px-4 py-4">
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Languages className="size-3.5" />
-              {locale === "zh-CN" ? "EN" : "中文"}
-            </button>
-            <Button variant="ghost" size="icon" className="size-8" onClick={onToggleTheme}>
-              {dark ? <Sun /> : <Moon />}
-            </Button>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-              {user.username.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="min-w-0 flex-1 truncate">
-              {user.username}
-              <span className="block text-xs text-muted-foreground">{user.role}</span>
-            </span>
-            <Button variant="ghost" size="icon" className="size-8" title={t.logout} onClick={onLogout}>
-              <LogOut />
-            </Button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main */}
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6">
-        {page === "users" && isAdmin ? (
-          <UsersPage profiles={profiles ?? []} />
-        ) : (
-          <>
-        <div className="mb-5 flex flex-wrap items-center gap-3">
-          <div className="mr-1 md:hidden text-lg font-bold">
-            Far<span className="text-primary">pane</span>
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">{t.browsers}</h1>
-          <span className="text-sm text-muted-foreground">
-            {profiles ? t.summary(profiles.length, running) : "…"}
-          </span>
-          <Input
-            placeholder={t.searchPlaceholder}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="ml-auto w-64 bg-card"
-          />
-          <div className="flex rounded-lg border border-border p-0.5">
-            {[
-              ["all", t.all],
-              ["automation", t.aiWorking],
-              ["idle", t.idle],
-              ["stopped", t.stopped],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                onClick={() => setStatusFilter(value)}
-                className={cn(
-                  "rounded-md px-3 py-1 text-sm transition-colors",
-                  statusFilter === value
-                    ? "bg-accent font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={statusFilter}
+                onChange={(_, value) => value && setStatusFilter(value)}
+                sx={{ display: { xs: "none", lg: "flex" } }}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex rounded-lg border border-border p-0.5">
-            <button
-              title={t.listView}
-              onClick={() => setView("list")}
-              className={cn(
-                "rounded-md p-1.5",
-                view === "list" ? "bg-accent text-foreground" : "text-muted-foreground",
+                <ToggleButton value="all">{t.all}</ToggleButton>
+                <ToggleButton value="automation">{t.aiWorking}</ToggleButton>
+                <ToggleButton value="idle">{t.idle}</ToggleButton>
+                <ToggleButton value="stopped">{t.stopped}</ToggleButton>
+              </ToggleButtonGroup>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, value) => value && setView(value)}
+              >
+                <ToggleButton value="grid" aria-label={t.gridView}>
+                  <GridView fontSize="small" />
+                </ToggleButton>
+                <ToggleButton value="list" aria-label={t.listView}>
+                  <ViewList fontSize="small" />
+                </ToggleButton>
+              </ToggleButtonGroup>
+              <Tooltip title={t.refresh}>
+                <IconButton onClick={() => void refresh()}>
+                  <Refresh />
+                </IconButton>
+              </Tooltip>
+              {canOperate && (
+                <>
+                  <Button
+                    variant="outlined"
+                    startIcon={<PlayArrow />}
+                    sx={{ display: { xs: "none", md: "inline-flex" } }}
+                    onClick={() => api.batch("start").then(refresh)}
+                  >
+                    {t.startAll}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    startIcon={<StopCircle />}
+                    sx={{ display: { xs: "none", md: "inline-flex" } }}
+                    onClick={() => api.batch("stop").then(refresh)}
+                  >
+                    {t.stopAll}
+                  </Button>
+                  <Button
+                    variant="contained"
+                    startIcon={<Add />}
+                    onClick={() => setCreating(true)}
+                  >
+                    {t.newBrowser}
+                  </Button>
+                </>
               )}
-            >
-              <Rows3 className="size-4" />
-            </button>
-            <button
-              title={t.gridView}
-              onClick={() => setView("grid")}
-              className={cn(
-                "rounded-md p-1.5",
-                view === "grid" ? "bg-accent text-foreground" : "text-muted-foreground",
-              )}
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-          </div>
-          <Button variant="ghost" size="icon" title={t.refresh} onClick={() => void refresh()}>
-            <RefreshCw />
-          </Button>
-          {canOperate && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => api.batch("start").then(refresh).catch((e) => toast.error(e.message))}>
-                <Play /> {t.startAll}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => api.batch("stop").then(refresh).catch((e) => toast.error(e.message))}>
-                <CircleStop /> {t.stopAll}
-              </Button>
-              <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus /> {t.newBrowser}
-              </Button>
             </>
           )}
-        </div>
+        </Toolbar>
+      </AppBar>
 
-        {profiles === null ? (
-          <div className="space-y-2">
+      <Drawer
+        variant={isMobile ? "temporary" : "permanent"}
+        open={isMobile ? mobileOpen : true}
+        onClose={() => setMobileOpen(false)}
+        sx={{
+          width: drawerWidth,
+          flexShrink: 0,
+          "& .MuiDrawer-paper": {
+            width: drawerWidth,
+            boxSizing: "border-box",
+            bgcolor: "background.paper",
+          },
+        }}
+      >
+        {nav}
+      </Drawer>
+
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
+        <Toolbar sx={{ mb: 1 }} />
+        {page === "users" && isAdmin ? (
+          <UsersPage profiles={profiles ?? []} toast={toast} />
+        ) : profiles === null ? (
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fill,minmax(320px,1fr))" }}>
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-24" />
+              <Skeleton key={i} variant="rounded" height={320} />
             ))}
-          </div>
+          </Box>
         ) : visible.length === 0 ? (
-          <Card>
-            <CardContent className="mx-auto max-w-lg space-y-4 py-14 text-center">
-              <MonitorPlay className="mx-auto size-12 text-primary/60" />
-              <div className="space-y-1">
-                <p className="text-lg font-semibold">{t.emptyTitle}</p>
-                <p className="text-sm text-muted-foreground">{t.emptyBody}</p>
-              </div>
-              {canOperate && (
-                <Button onClick={() => setCreating(true)}>
-                  <Plus /> {t.createFirst}
-                </Button>
-              )}
-              <p className="text-xs text-muted-foreground">{t.emptyHint}</p>
-            </CardContent>
-          </Card>
+          <Paper sx={{ p: 6, textAlign: "center" }}>
+            <Monitor sx={{ fontSize: 56, color: "primary.main", opacity: 0.6 }} />
+            <Typography variant="h6" sx={{ mt: 2 }}>
+              {t.emptyTitle}
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
+              {t.emptyBody}
+            </Typography>
+            {canOperate && (
+              <Button variant="contained" startIcon={<Add />} onClick={() => setCreating(true)}>
+                {t.createFirst}
+              </Button>
+            )}
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: "block" }}>
+              {t.emptyHint}
+            </Typography>
+          </Paper>
         ) : view === "grid" ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Box
+            sx={{
+              display: "grid",
+              gap: 2.5,
+              gridTemplateColumns: {
+                xs: "1fr",
+                sm: "repeat(auto-fill,minmax(340px,1fr))",
+              },
+            }}
+          >
             {visible.map((profile) => (
               <ProfileCard
                 key={profile.id}
                 profile={profile}
                 canOperate={canOperate}
+                toast={toast}
                 onChanged={refresh}
                 onSelect={() => setSelected(profile)}
               />
             ))}
-          </div>
+          </Box>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card/40">
-            {visible.map((profile, index) => (
-              <ProfileRow
-                key={profile.id}
-                profile={profile}
-                canOperate={canOperate}
-                onChanged={refresh}
-                onSelect={() => setSelected(profile)}
-                last={index === visible.length - 1}
-              />
-            ))}
-          </div>
+          <Paper sx={{ overflow: "hidden" }}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t.browsers}</TableCell>
+                  <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
+                    {t.detailTimezone}
+                  </TableCell>
+                  <TableCell>{t.actions}</TableCell>
+                  <TableCell align="right" />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {visible.map((profile) => (
+                  <ProfileRow
+                    key={profile.id}
+                    profile={profile}
+                    canOperate={canOperate}
+                    toast={toast}
+                    onChanged={refresh}
+                    onSelect={() => setSelected(profile)}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </Paper>
         )}
-          </>
-        )}
-      </main>
+      </Box>
+
+      {canOperate && page === "browsers" && isMobile && (
+        <Fab
+          color="primary"
+          aria-label={t.newBrowser}
+          onClick={() => setCreating(true)}
+          sx={{ position: "fixed", right: 20, bottom: 20 }}
+        >
+          <Add />
+        </Fab>
+      )}
 
       {selected && (
         <DetailDrawer
           profile={profiles?.find((p) => p.id === selected.id) ?? selected}
           canOperate={canOperate}
+          toast={toast}
           onChanged={refresh}
           onClose={() => setSelected(null)}
         />
@@ -537,482 +765,327 @@ function Console({
 
       <CreateDialog
         open={creating}
+        toast={toast}
         onClose={() => setCreating(false)}
-        onCreated={refresh}
+        onCreated={async () => {
+          setCreating(false);
+          await refresh();
+        }}
       />
-      <Dialog open={helping} onOpenChange={setHelping}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t.helpTitle}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 text-sm leading-relaxed">
-            {t.helpBody.map((line) => (
-              <p key={line}>{line}</p>
+
+      <Dialog open={helping} onClose={() => setHelping(false)} fullWidth maxWidth="sm">
+        <DialogTitle>{t.helpTitle}</DialogTitle>
+        <DialogContent>
+          <List dense>
+            {t.helpBody.map((line, index) => (
+              <ListItem key={index} alignItems="flex-start">
+                <ListItemText primary={`${index + 1}. ${line}`} />
+              </ListItem>
             ))}
-          </div>
+          </List>
         </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setHelping(false)}>{t.close}</Button>
+        </DialogActions>
       </Dialog>
-    </div>
+
+      <ToastBar toast={toast} />
+    </Box>
   );
 }
 
-function StatusPill({
-  dotClass,
-  className,
-  children,
-}: {
-  dotClass: string;
-  className: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium backdrop-blur-md",
-        className,
-      )}
-    >
-      <span className={cn("size-1.5 rounded-full", dotClass)} />
-      {children}
-    </span>
-  );
-}
-
-function ControllerBadge({ profile }: { profile: Profile }) {
+function useTakeover(profile: Profile, toast: Toast, onChanged: () => Promise<void>) {
   const { t } = useT();
-  if (!profile.running) {
-    return (
-      <StatusPill dotClass="bg-zinc-400" className="bg-black/55 text-zinc-200">
-        {t.stopped}
-      </StatusPill>
-    );
+  return async (mode: "watch" | "control") => {
+    try {
+      const data = await api.takeoverUrl(profile.id, mode);
+      window.open(data.url, "_blank");
+      if (mode === "control") {
+        toast.show(t.takeoverToast, "info");
+        await onChanged();
+      }
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : t.actionFailed, "error");
+    }
+  };
+}
+
+function ProfileMenu({
+  profile,
+  canOperate,
+  toast,
+  onChanged,
+}: {
+  profile: Profile;
+  canOperate: boolean;
+  toast: Toast;
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useT();
+  const ask = useAsk();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = () => setAnchor(null);
+
+  async function run(action: () => Promise<void>) {
+    close();
+    try {
+      await action();
+      await onChanged();
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : t.actionFailed, "error");
+    }
   }
-  if (profile.controller === "human") {
-    return (
-      <StatusPill
-        dotClass="bg-amber-400"
-        className="bg-amber-500/20 text-amber-300"
-      >
-        {t.humanControl}{profile.leaseHolder ? ` · ${profile.leaseHolder}` : ""}
-      </StatusPill>
-    );
-  }
-  if (profile.controller === "automation") {
-    return (
-      <StatusPill
-        dotClass="animate-pulse bg-emerald-400"
-        className="bg-emerald-500/20 text-emerald-300"
-      >
-        {t.aiWorking}
-      </StatusPill>
-    );
-  }
+
   return (
-    <StatusPill dotClass="bg-sky-400" className="bg-black/55 text-zinc-200">
-      {t.idle}
-    </StatusPill>
+    <>
+      <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
+        <MoreVert />
+      </IconButton>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
+        <MenuItem
+          onClick={() =>
+            run(async () => {
+              await navigator.clipboard.writeText(
+                `${location.origin}/cdp/${profile.id}/json/version`,
+              );
+              toast.show(t.copiedCdp);
+            })
+          }
+        >
+          {t.copyCdp}
+        </MenuItem>
+        {canOperate && (
+          <MenuItem
+            onClick={() =>
+              run(async () => {
+                const result = await api.calibrate(profile.id);
+                toast.show(result.changed ? t.calibrated : t.alreadyCalibrated);
+              })
+            }
+          >
+            {t.calibrate}
+          </MenuItem>
+        )}
+        {canOperate && (
+          <MenuItem
+            onClick={async () => {
+              close();
+              const name = await ask.prompt({
+                title: t.cloneTitle,
+                description: t.cloneBody,
+                label: t.cloneName,
+                initial: `${profile.name}-copy`,
+                confirmLabel: t.clone,
+              });
+              if (name) {
+                await api.clone(profile.id, name);
+                toast.show(t.cloneDone);
+                await onChanged();
+              }
+            }}
+          >
+            {t.clone}
+          </MenuItem>
+        )}
+        {canOperate && (
+          <MenuItem
+            onClick={async () => {
+              close();
+              const disk = await api.disk(profile.id);
+              const confirmed = await ask.confirm({
+                title: t.diskTitle,
+                description: t.diskBody(
+                  disk.totalMb,
+                  disk.cacheMb,
+                ),
+                confirmLabel: t.clean,
+              });
+              if (confirmed) {
+                await api.cleanCache(profile.id);
+                toast.show(t.cacheCleaned);
+              }
+            }}
+          >
+            {t.disk}
+          </MenuItem>
+        )}
+        {profile.controller === "human" && canOperate && (
+          <MenuItem
+            onClick={() =>
+              run(async () => {
+                await api.lease(profile.id, "release");
+              })
+            }
+          >
+            {t.releaseControl}
+          </MenuItem>
+        )}
+        {canOperate && (
+          <MenuItem
+            sx={{ color: "error.main" }}
+            onClick={async () => {
+              close();
+              const confirmed = await ask.confirm({
+                title: t.deleteTitle(profile.name),
+                description: t.deleteBody,
+                confirmLabel: t.confirmDelete,
+                destructive: true,
+              });
+              if (confirmed) {
+                await api.deleteProfile(profile.id);
+                await onChanged();
+              }
+            }}
+          >
+            {t.delete}
+          </MenuItem>
+        )}
+      </Menu>
+    </>
   );
 }
 
 function ProfileCard({
   profile,
   canOperate,
+  toast,
   onChanged,
   onSelect,
 }: {
   profile: Profile;
   canOperate: boolean;
+  toast: Toast;
   onChanged: () => Promise<void>;
-  onSelect?: () => void;
+  onSelect: () => void;
 }) {
-  const [busy, setBusy] = useState("");
-  const [logs, setLogs] = useState<string | null>(null);
-  const [checks, setChecks] = useState<
-    { name: string; status: string; detail: string }[] | null
-  >(null);
-  const [snapshots, setSnapshots] = useState<
-    { name: string; size: number; createdAt: string }[] | null
-  >(null);
-  const [thumbKey, setThumbKey] = useState(0);
-  const ask = useAsk();
   const { t } = useT();
-
+  const openTakeover = useTakeover(profile, toast, onChanged);
+  const [thumbKey, setThumbKey] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setThumbKey((v) => v + 1), 30000);
     return () => clearInterval(timer);
   }, []);
-
-  async function run(label: string, fn: () => Promise<unknown>) {
-    setBusy(label);
-    try {
-      await fn();
-      await onChanged();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.actionFailed);
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function openTakeover(mode: "watch" | "control") {
-    try {
-      const data = await api.takeoverUrl(profile.id, mode);
-      window.open(data.url, "_blank");
-      if (mode === "control") {
-        toast.info(t.takeoverToast);
-        await onChanged();
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.actionFailed);
-    }
-  }
+  const chip = statusChip(profile, t);
 
   return (
-    <Card className="overflow-hidden p-3 pb-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_16px_40px_-16px_rgba(0,0,0,0.7)]">
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
+    <Card
+      sx={{
+        overflow: "hidden",
+        transition: "transform .18s ease, box-shadow .18s ease",
+        "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
+      }}
+    >
+      <Box sx={{ position: "relative", cursor: "pointer" }} onClick={onSelect}>
         {profile.running ? (
-          <img
-            src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
+          <CardMedia
+            component="img"
+            image={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
             alt={profile.name}
-            className="size-full object-cover object-top"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.visibility = "hidden";
-            }}
+            sx={{ aspectRatio: "16/9", objectFit: "cover", objectPosition: "top" }}
           />
         ) : (
-          <div className="flex size-full items-center justify-center bg-gradient-to-br from-muted to-background text-muted-foreground">
-            <span className="flex size-14 items-center justify-center rounded-full bg-black/40 backdrop-blur-md">
-              <Play className="ml-0.5 size-6 text-zinc-100" />
-            </span>
-          </div>
+          <Box
+            sx={{
+              aspectRatio: "16/9",
+              display: "grid",
+              placeItems: "center",
+              bgcolor: "action.hover",
+            }}
+          >
+            <PlayArrow sx={{ fontSize: 48, color: "text.disabled" }} />
+          </Box>
         )}
-        <div className="absolute inset-x-3 top-3 flex gap-1.5">
-          <ControllerBadge profile={profile} />
-          {profile.viewers > 0 && (
-            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-zinc-100 backdrop-blur-md">
-              <Eye className="size-3.5" /> {t.watching(profile.viewers)}
-            </span>
-          )}
-        </div>
-      </div>
-      <CardContent className="space-y-3 px-1 pt-4 pb-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <button onClick={onSelect} className="truncate text-left font-semibold hover:text-primary">{profile.name}</button>
-            <div className="truncate text-xs text-muted-foreground">
-              {profile.timezone} · {profile.lang}
-            </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
-              {profile.running && !profile.cdpReady ? ` · ${t.starting}` : ""}
-            </div>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8 shrink-0">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(
-                      `${location.origin}/cdp/${profile.id}`,
-                    )
-                    .then(() => toast.success(t.copiedCdp))
-                }
-              >
-                <Copy /> {t.copyCdp}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!canOperate}
-                onClick={() =>
-                  run("calibrate", async () => {
-                    const data = (await api.action(
-                      profile.id,
-                      "calibrate",
-                    )) as unknown as { changed: boolean };
-                    toast.success(data.changed ? t.calibrated : t.alreadyCalibrated);
-                  })
-                }
-              >
-                <Globe /> {t.calibrate}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!canOperate}
-                onClick={() =>
-                  run("clone", async () => {
-                    const name = await ask.prompt({
-                      title: t.cloneTitle,
-                      description:
-                        t.cloneBody,
-                      label: t.cloneName,
-                      initial: `${profile.name}-copy`,
-                      confirmLabel: t.clone,
-                    });
-                    if (!name) return;
-                    await api.action(profile.id, "clone", { name });
-                    toast.success(t.cloneDone);
-                  })
-                }
-              >
-                <Copy /> {t.clone}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  const data = await api.snapshots(profile.id);
-                  setSnapshots(data.snapshots);
-                }}
-              >
-                <History /> {t.snapshots}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!profile.running}
-                onClick={async () => {
-                  const data = await api.selfcheck(profile.id);
-                  setChecks(data.checks);
-                }}
-              >
-                <ShieldCheck /> {t.selfcheck}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  const data = await api.disk(profile.id);
-                  if (
-                    await ask.confirm({
-                      title: t.diskTitle,
-                      description: t.diskBody(data.totalMb, data.cacheMb),
-                      confirmLabel: t.clean,
-                    })
-                  ) {
-                    await api.action(profile.id, "clean-cache");
-                    toast.success(t.cacheCleaned);
-                  }
-                }}
-              >
-                <HardDrive /> {t.disk}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  const data = await api.logs(profile.id);
-                  setLogs(data.logs);
-                }}
-              >
-                <ScrollText /> {t.logs}
-              </DropdownMenuItem>
-              {profile.controller === "human" && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    run("lease", () =>
-                      api.action(profile.id, "lease", { action: "release" }),
-                    )
-                  }
-                >
-                  {t.releaseControl}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={!canOperate}
-                onClick={async () => {
-                  if (
-                    await ask.confirm({
-                      title: t.deleteTitle(profile.name),
-                      description:
-                        t.deleteBody,
-                      confirmLabel: t.confirmDelete,
-                      destructive: true,
-                    })
-                  ) {
-                    void run("delete", () => api.deleteProfile(profile.id));
-                  }
-                }}
-              >
-                <Trash2 /> {t.delete}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
+        <Chip
+          size="small"
+          color={chip.color}
+          label={chip.label}
+          sx={{ position: "absolute", top: 10, left: 10, backdropFilter: "blur(6px)" }}
+        />
+        {profile.viewers > 0 && (
+          <Chip
+            size="small"
+            icon={<Visibility />}
+            label={t.watching(profile.viewers)}
+            sx={{ position: "absolute", top: 10, right: 10, backdropFilter: "blur(6px)" }}
+          />
+        )}
+      </Box>
+      <CardContent sx={{ pb: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography
+            variant="subtitle1"
+            noWrap
+            sx={{ flex: 1, cursor: "pointer", fontWeight: 600 }}
+            onClick={onSelect}
+          >
+            {profile.name}
+          </Typography>
+          <ProfileMenu profile={profile} canOperate={canOperate} toast={toast} onChanged={onChanged} />
+        </Box>
+        <Typography variant="body2" color="text.secondary" noWrap>
+          {profile.timezone} · {profile.lang}
+          {profile.running && !profile.cdpReady ? ` · ${t.starting}` : ""}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" noWrap>
+          {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
+        </Typography>
         {(profile.tags ?? []).length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <Box sx={{ display: "flex", gap: 0.5, mt: 1, flexWrap: "wrap" }}>
             {profile.tags!.map((tag) => (
-              <Badge key={tag} variant="outline">
-                {tag}
-              </Badge>
+              <Chip key={tag} size="small" variant="outlined" label={tag} />
             ))}
-          </div>
+          </Box>
         )}
-
-        <Separator />
-        <div className="flex flex-wrap gap-2">
-          {profile.running ? (
-            <>
-              <Button className="flex-1" onClick={() => openTakeover("watch")}>
-                <Eye /> {t.watch}
-              </Button>
-              <Button
-                className="flex-1"
-                variant="outline"
-                disabled={!canOperate}
-                onClick={() => openTakeover("control")}
-              >
-                {t.takeover}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!canOperate || busy !== ""}
-                onClick={() => run("stop", () => api.action(profile.id, "stop"))}
-              >
-                {busy === "stop" && <Loader2 className="animate-spin" />}
-                {t.stop}
-              </Button>
-            </>
-          ) : (
-            <Button
-              className="flex-1"
-              variant="secondary"
-              disabled={!canOperate || busy !== ""}
-              onClick={() => run("start", () => api.action(profile.id, "start"))}
-            >
-              {busy === "start" ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Play />
-              )}
-              {t.start}
-            </Button>
-          )}
-          {profile.running && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setThumbKey((v) => v + 1)}
-            >
-              <Camera /> {t.screenshot}
-            </Button>
-          )}
-        </div>
       </CardContent>
-
-      <Dialog open={logs !== null} onOpenChange={() => setLogs(null)}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{t.logsOf(profile.name)}</DialogTitle>
-          </DialogHeader>
-          <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap">
-            {logs}
-          </pre>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={checks !== null} onOpenChange={() => setChecks(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.selfcheckOf(profile.name)}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2">
-            {(checks ?? []).map((check) => (
-              <div
-                key={check.name}
-                className="flex items-center justify-between gap-3 text-sm"
-              >
-                <span className="font-medium">{check.name}</span>
-                <span className="truncate text-muted-foreground">
-                  {check.detail}
-                </span>
-                <Badge
-                  className={cn(
-                    check.status === "pass" &&
-                      "bg-emerald-600 text-white hover:bg-emerald-600",
-                    check.status === "fail" &&
-                      "bg-destructive text-white hover:bg-destructive",
-                  )}
-                  variant={check.status === "warn" ? "secondary" : "default"}
-                >
-                  {check.status}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={snapshots !== null}
-        onOpenChange={() => setSnapshots(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.snapshotOf(profile.name)}</DialogTitle>
-            <DialogDescription>
-              {t.snapshotBody}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            {(snapshots ?? []).length === 0 && (
-              <p className="text-sm text-muted-foreground">{t.noSnapshots}</p>
-            )}
-            {(snapshots ?? []).map((snapshot) => (
-              <div
-                key={snapshot.name}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
-                <span className="truncate">{snapshot.name}</span>
-                <span className="shrink-0 text-muted-foreground">
-                  {(snapshot.size / 1024 / 1024).toFixed(1)}MB
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
+      <CardActions sx={{ px: 2, pb: 2, gap: 1 }}>
+        {profile.running ? (
+          <>
+            <Button variant="contained" startIcon={<Visibility />} onClick={() => openTakeover("watch")} sx={{ flex: 1 }}>
+              {t.watch}
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<PanTool />}
+              disabled={!canOperate}
+              onClick={() => openTakeover("control")}
+              sx={{ flex: 1 }}
+            >
+              {t.takeover}
+            </Button>
+            <Tooltip title={t.stop}>
+              <span>
+                <IconButton
                   disabled={!canOperate}
                   onClick={async () => {
-                    if (
-                      await ask.confirm({
-                        title: t.rollbackTitle,
-                        description:
-                          t.rollbackBody,
-                        confirmLabel: t.rollback,
-                      })
-                    ) {
-                      await api.restoreSnapshot(profile.id, snapshot.name);
-                      toast.success(t.rolledBack);
-                      setSnapshots(null);
-                      await onChanged();
-                    }
+                    await api.action(profile.id, "stop");
+                    await onChanged();
                   }}
                 >
-                  {t.rollback}
-                </Button>
-              </div>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button
-              disabled={!canOperate}
-              onClick={async () => {
-                const label = await ask.prompt({
-                  title: t.snapshotTitle,
-                  description: t.snapshotBody,
-                  label: t.snapshotLabel,
-                  initial: "manual",
-                  confirmLabel: t.saveSnapshot,
-                });
-                if (label === null) return;
-                await api.createSnapshot(profile.id, label);
-                const data = await api.snapshots(profile.id);
-                setSnapshots(data.snapshots);
-                toast.success(t.snapshotDone);
-              }}
-            >
-              <Camera /> {t.newSnapshot}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                  <StopCircle />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title={t.screenshot}>
+              <IconButton onClick={() => setThumbKey((v) => v + 1)}>
+                <CameraAlt />
+              </IconButton>
+            </Tooltip>
+          </>
+        ) : (
+          <Button
+            variant="contained"
+            startIcon={<PlayArrow />}
+            disabled={!canOperate}
+            sx={{ flex: 1 }}
+            onClick={async () => {
+              await api.action(profile.id, "start");
+              await onChanged();
+            }}
+          >
+            {t.start}
+          </Button>
+        )}
+      </CardActions>
     </Card>
   );
 }
@@ -1020,165 +1093,122 @@ function ProfileCard({
 function ProfileRow({
   profile,
   canOperate,
+  toast,
   onChanged,
   onSelect,
-  last,
 }: {
   profile: Profile;
   canOperate: boolean;
+  toast: Toast;
   onChanged: () => Promise<void>;
   onSelect: () => void;
-  last: boolean;
 }) {
   const { t } = useT();
-  const [thumbKey, setThumbKey] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setThumbKey((v) => v + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
-
-  async function openTakeover(mode: "watch" | "control") {
-    try {
-      const data = await api.takeoverUrl(profile.id, mode);
-      window.open(data.url, "_blank");
-      if (mode === "control") {
-        toast.info(t.takeoverToast);
-        await onChanged();
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.actionFailed);
-    }
-  }
-
+  const openTakeover = useTakeover(profile, toast, onChanged);
+  const chip = statusChip(profile, t);
   return (
-    <div
-      className={cn(
-        "flex items-center gap-4 px-4 py-3 transition-colors hover:bg-accent/40",
-        !last && "border-b border-border",
-      )}
-    >
-      <button onClick={onSelect} className="relative shrink-0">
-        <span className="block aspect-video w-32 overflow-hidden rounded-lg bg-muted">
-          {profile.running ? (
-            <img
-              src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
-              alt={profile.name}
-              className="size-full object-cover object-top"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.visibility = "hidden";
-              }}
-            />
-          ) : (
-            <span className="flex size-full items-center justify-center">
-              <Play className="size-5 text-muted-foreground" />
-            </span>
-          )}
-        </span>
-      </button>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+    <TableRow hover>
+      <TableCell>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+          <Box
+            component="img"
+            src={profile.running ? `/api/profiles/${profile.id}/screenshot` : undefined}
+            alt=""
+            sx={{
+              width: 112,
+              aspectRatio: "16/9",
+              objectFit: "cover",
+              objectPosition: "top",
+              borderRadius: 1.5,
+              bgcolor: "action.hover",
+              cursor: "pointer",
+              display: { xs: "none", sm: "block" },
+            }}
             onClick={onSelect}
-            className="truncate font-medium hover:text-primary"
-          >
-            {profile.name}
-          </button>
-          {(profile.tags ?? []).map((tag) => (
-            <Badge key={tag} variant="outline">
-              {tag}
-            </Badge>
-          ))}
-        </div>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {profile.timezone} · {profile.lang} ·{" "}
-          {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
-          {profile.running && !profile.cdpReady ? ` · ${t.starting}` : ""}
-        </p>
-      </div>
-      <div className="hidden w-36 shrink-0 sm:block">
-        <ControllerBadge profile={profile} />
-      </div>
-      <div className="hidden w-24 shrink-0 text-sm text-muted-foreground lg:block">
-        {profile.viewers > 0 ? t.watching(profile.viewers) : "—"}
-      </div>
-      <div className="flex shrink-0 gap-2">
+          />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap sx={{ cursor: "pointer", fontWeight: 600 }} onClick={onSelect}>
+              {profile.name}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
+              <Chip size="small" color={chip.color} label={chip.label} />
+              {(profile.tags ?? []).map((tag) => (
+                <Chip key={tag} size="small" variant="outlined" label={tag} />
+              ))}
+            </Box>
+          </Box>
+        </Box>
+      </TableCell>
+      <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
+        <Typography variant="body2">{profile.timezone}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          {profile.lang} · {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
+        </Typography>
+      </TableCell>
+      <TableCell>
         {profile.running ? (
-          <>
-            <Button size="sm" onClick={() => openTakeover("watch")}>
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <Button size="small" variant="contained" onClick={() => openTakeover("watch")}>
               {t.watch}
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!canOperate}
-              onClick={() => openTakeover("control")}
-            >
+            <Button size="small" variant="outlined" disabled={!canOperate} onClick={() => openTakeover("control")}>
               {t.takeover}
             </Button>
-          </>
+          </Box>
         ) : (
           <Button
-            size="sm"
-            variant="secondary"
+            size="small"
+            variant="contained"
+            startIcon={<PlayArrow />}
             disabled={!canOperate}
             onClick={async () => {
               await api.action(profile.id, "start");
               await onChanged();
             }}
           >
-            <Play /> {t.start}
+            {t.start}
           </Button>
         )}
-      </div>
-    </div>
+      </TableCell>
+      <TableCell align="right">
+        <ProfileMenu profile={profile} canOperate={canOperate} toast={toast} onChanged={onChanged} />
+      </TableCell>
+    </TableRow>
   );
 }
 
 function DetailDrawer({
   profile,
   canOperate,
+  toast,
   onChanged,
   onClose,
 }: {
   profile: Profile;
   canOperate: boolean;
+  toast: Toast;
   onChanged: () => Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useT();
   const ask = useAsk();
-  const [tab, setTab] = useState<"snapshots" | "logs" | "selfcheck">(
-    "snapshots",
-  );
-  const [snapshots, setSnapshots] = useState<
-    { name: string; size: number; createdAt: string }[]
-  >([]);
+  const openTakeover = useTakeover(profile, toast, onChanged);
+  const [tab, setTab] = useState(0);
+  const [snapshots, setSnapshots] = useState<{ name: string; size: number; createdAt: string }[]>([]);
   const [logs, setLogs] = useState("");
-  const [checks, setChecks] = useState<
-    { name: string; status: string; detail: string }[]
-  >([]);
+  const [checks, setChecks] = useState<{ name: string; status: string; detail: string }[]>([]);
   const [thumbKey, setThumbKey] = useState(0);
+  const chip = statusChip(profile, t);
 
-  useEffect(() => {
+  const loadSnapshots = useCallback(() => {
     api.snapshots(profile.id).then((d) => setSnapshots(d.snapshots)).catch(() => undefined);
   }, [profile.id]);
+  useEffect(loadSnapshots, [loadSnapshots]);
   useEffect(() => {
-    if (tab === "logs") {
-      api.logs(profile.id).then((d) => setLogs(d.logs)).catch(() => undefined);
-    }
-    if (tab === "selfcheck" && profile.running) {
+    if (tab === 1) api.logs(profile.id).then((d) => setLogs(d.logs)).catch(() => undefined);
+    if (tab === 2 && profile.running)
       api.selfcheck(profile.id).then((d) => setChecks(d.checks)).catch(() => undefined);
-    }
   }, [tab, profile.id, profile.running]);
-
-  async function openTakeover(mode: "watch" | "control") {
-    const data = await api.takeoverUrl(profile.id, mode);
-    window.open(data.url, "_blank");
-    if (mode === "control") {
-      toast.info(t.takeoverToast);
-      await onChanged();
-    }
-  }
 
   const info: [string, string][] = [
     [t.detailTimezone, profile.timezone],
@@ -1190,55 +1220,44 @@ function DetailDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <button
-        aria-label={t.close}
-        className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <aside className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-background shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          <h2 className="truncate text-lg font-semibold">{profile.name}</h2>
-          <ControllerBadge profile={profile} />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="ml-auto size-8"
-            onClick={onClose}
-          >
-            <X />
-          </Button>
-        </div>
-        <div className="space-y-5 px-5 py-5">
-          <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
+    <Drawer anchor="right" open onClose={onClose}>
+      <Box sx={{ width: { xs: "100vw", sm: 460 }, maxWidth: "100vw" }}>
+        <Toolbar sx={{ gap: 1.5 }}>
+          <Typography variant="h6" noWrap sx={{ flex: 1, fontWeight: 700 }}>
+            {profile.name}
+          </Typography>
+          <Chip size="small" color={chip.color} label={chip.label} />
+          <IconButton onClick={onClose}>
+            <Close />
+          </IconButton>
+        </Toolbar>
+        <Divider />
+        <Box sx={{ p: 2.5, display: "grid", gap: 2.5 }}>
+          <Box sx={{ position: "relative", borderRadius: 3, overflow: "hidden", bgcolor: "action.hover" }}>
             {profile.running ? (
-              <img
+              <Box
+                component="img"
                 src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
                 alt={profile.name}
-                className="size-full object-cover object-top"
+                sx={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", objectPosition: "top", display: "block" }}
               />
             ) : (
-              <div className="flex size-full items-center justify-center">
-                <Play className="size-8 text-muted-foreground" />
-              </div>
+              <Box sx={{ aspectRatio: "16/9", display: "grid", placeItems: "center" }}>
+                <PlayArrow sx={{ fontSize: 48, color: "text.disabled" }} />
+              </Box>
             )}
-          </div>
-          <div className="flex gap-2">
+          </Box>
+          <Box sx={{ display: "flex", gap: 1 }}>
             {profile.running ? (
               <>
-                <Button className="flex-1" onClick={() => openTakeover("watch")}>
+                <Button variant="contained" startIcon={<Visibility />} sx={{ flex: 1 }} onClick={() => openTakeover("watch")}>
                   {t.watch}
                 </Button>
-                <Button
-                  className="flex-1"
-                  variant="outline"
-                  disabled={!canOperate}
-                  onClick={() => openTakeover("control")}
-                >
+                <Button variant="outlined" startIcon={<PanTool />} sx={{ flex: 1 }} disabled={!canOperate} onClick={() => openTakeover("control")}>
                   {t.takeover}
                 </Button>
                 <Button
-                  variant="ghost"
+                  color="inherit"
                   disabled={!canOperate}
                   onClick={async () => {
                     await api.action(profile.id, "stop");
@@ -1250,84 +1269,64 @@ function DetailDrawer({
               </>
             ) : (
               <Button
-                className="flex-1"
+                variant="contained"
+                startIcon={<PlayArrow />}
+                sx={{ flex: 1 }}
                 disabled={!canOperate}
                 onClick={async () => {
                   await api.action(profile.id, "start");
                   await onChanged();
                 }}
               >
-                <Play /> {t.start}
+                {t.start}
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              title={t.screenshot}
-              onClick={() => setThumbKey((v) => v + 1)}
-            >
-              <Camera />
-            </Button>
-          </div>
+            <Tooltip title={t.screenshot}>
+              <IconButton onClick={() => setThumbKey((v) => v + 1)}>
+                <CameraAlt />
+              </IconButton>
+            </Tooltip>
+          </Box>
 
-          <dl className="divide-y divide-border rounded-xl border border-border">
-            {info.map(([label, value]) => (
-              <div
-                key={label}
-                className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm"
-              >
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="truncate font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div>
-            <div className="flex gap-4 border-b border-border text-sm">
-              {(
-                [
-                  ["snapshots", t.snapshots],
-                  ["logs", t.logs],
-                  ["selfcheck", t.selfcheck],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  onClick={() => setTab(value)}
-                  className={cn(
-                    "-mb-px border-b-2 pb-2 transition-colors",
-                    tab === value
-                      ? "border-primary font-medium text-primary"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
+          <Paper variant="outlined">
+            <List dense disablePadding>
+              {info.map(([label, value], index) => (
+                <ListItem key={label} divider={index < info.length - 1}>
+                  <ListItemText primary={label} slotProps={{ primary: { color: "text.secondary", variant: "body2" } }} />
+                  <Typography variant="body2" noWrap sx={{ maxWidth: "60%", fontWeight: 500 }}>
+                    {value}
+                  </Typography>
+                </ListItem>
               ))}
-            </div>
-            <div className="py-4">
-              {tab === "snapshots" && (
-                <div className="space-y-2">
+            </List>
+          </Paper>
+
+          <Box>
+            <Tabs value={tab} onChange={(_, value) => setTab(value)}>
+              <Tab label={t.snapshots} />
+              <Tab label={t.logs} />
+              <Tab label={t.selfcheck} />
+            </Tabs>
+            <Box sx={{ py: 2 }}>
+              {tab === 0 && (
+                <Box sx={{ display: "grid", gap: 1 }}>
                   {snapshots.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
+                    <Typography color="text.secondary" variant="body2">
                       {t.noSnapshots}
-                    </p>
+                    </Typography>
                   )}
                   {snapshots.map((snapshot) => (
-                    <div
-                      key={snapshot.name}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate">{snapshot.name}</span>
-                        <span className="text-xs text-muted-foreground">
+                    <Paper key={snapshot.name} variant="outlined" sx={{ px: 2, py: 1.25, display: "flex", alignItems: "center", gap: 2 }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
+                          {snapshot.name}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
                           {(snapshot.size / 1024 / 1024).toFixed(1)}MB
-                        </span>
-                      </span>
+                        </Typography>
+                      </Box>
                       <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-primary"
+                        size="small"
                         disabled={!canOperate}
                         onClick={async () => {
                           if (
@@ -1338,18 +1337,28 @@ function DetailDrawer({
                             })
                           ) {
                             await api.restoreSnapshot(profile.id, snapshot.name);
-                            toast.success(t.rolledBack);
+                            toast.show(t.rolledBack);
                             await onChanged();
                           }
                         }}
                       >
                         {t.rollback}
                       </Button>
-                    </div>
+                      <IconButton
+                        size="small"
+                        disabled={!canOperate}
+                        onClick={async () => {
+                          await api.deleteSnapshot(profile.id, snapshot.name);
+                          loadSnapshots();
+                        }}
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Paper>
                   ))}
                   <Button
-                    variant="outline"
-                    size="sm"
+                    variant="outlined"
+                    startIcon={<CameraAlt />}
                     disabled={!canOperate}
                     onClick={async () => {
                       const label = await ask.prompt({
@@ -1361,233 +1370,155 @@ function DetailDrawer({
                       });
                       if (label === null) return;
                       await api.createSnapshot(profile.id, label);
-                      const data = await api.snapshots(profile.id);
-                      setSnapshots(data.snapshots);
-                      toast.success(t.snapshotDone);
+                      loadSnapshots();
+                      toast.show(t.snapshotDone);
                     }}
                   >
-                    <Camera /> {t.newSnapshot}
+                    {t.newSnapshot}
                   </Button>
-                </div>
+                </Box>
               )}
-              {tab === "logs" && (
-                <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
-                  {logs || "—"}
-                </pre>
+              {tab === 1 && (
+                <Paper variant="outlined" sx={{ p: 2, maxHeight: 420, overflow: "auto" }}>
+                  <Typography component="pre" variant="caption" sx={{ whiteSpace: "pre-wrap", m: 0 }}>
+                    {logs || "—"}
+                  </Typography>
+                </Paper>
               )}
-              {tab === "selfcheck" && (
-                <div className="space-y-2">
+              {tab === 2 && (
+                <List dense disablePadding>
                   {checks.map((check) => (
-                    <div
-                      key={check.name}
-                      className="flex items-center justify-between gap-3 text-sm"
-                    >
-                      <span className="font-medium">{check.name}</span>
-                      <span className="truncate text-muted-foreground">
-                        {check.detail}
-                      </span>
-                      <Badge
-                        className={cn(
-                          check.status === "pass" &&
-                            "bg-emerald-600 text-white hover:bg-emerald-600",
-                          check.status === "fail" &&
-                            "bg-destructive text-white hover:bg-destructive",
-                        )}
-                        variant={check.status === "warn" ? "secondary" : "default"}
-                      >
-                        {check.status}
-                      </Badge>
-                    </div>
+                    <ListItem key={check.name} disableGutters>
+                      <ListItemText
+                        primary={check.name}
+                        secondary={check.detail}
+                        slotProps={{ secondary: { noWrap: true } }}
+                      />
+                      <Chip
+                        size="small"
+                        label={check.status}
+                        color={check.status === "pass" ? "success" : check.status === "fail" ? "error" : "warning"}
+                      />
+                    </ListItem>
                   ))}
-                </div>
+                </List>
               )}
-            </div>
-          </div>
-        </div>
-      </aside>
-    </div>
+            </Box>
+          </Box>
+        </Box>
+      </Box>
+    </Drawer>
   );
 }
 
 function CreateDialog({
   open,
+  toast,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  toast: Toast;
   onClose: () => void;
   onCreated: () => Promise<void>;
 }) {
+  const { t } = useT();
   const [name, setName] = useState("");
   const [proxy, setProxy] = useState("");
+  const [autoGeo, setAutoGeo] = useState(true);
+  const [timezone, setTimezone] = useState("America/New_York");
+  const [lang, setLang] = useState("en-US");
   const [tags, setTags] = useState("");
   const [startUrl, setStartUrl] = useState("");
-  const [autoGeo, setAutoGeo] = useState(true);
-  const [timezone, setTimezone] = useState("");
-  const [lang, setLang] = useState("");
-  const [geoHint, setGeoHint] = useState("");
+  const [exitInfo, setExitInfo] = useState("");
   const [busy, setBusy] = useState(false);
-  const { t } = useT();
 
-  useEffect(() => {
-    if (!open) return;
-    api
-      .geo()
-      .then(({ geo }) =>
-        setGeoHint(
-          `${t.currentExit}: ${t.exitInfo(geo.ip, geo.city, geo.country, geo.timezone, geo.lang)}`,
-        ),
-      )
-      .catch(() => setGeoHint(""));
-  }, [open]);
-
-  async function checkProxy() {
+  async function checkExit() {
     try {
       const { geo } = await api.geo(proxy || undefined);
-      setGeoHint(
-        t.exitInfo(geo.ip, geo.city, geo.country, geo.timezone, geo.lang),
-      );
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.detectFailed);
+      setExitInfo(t.exitInfo(geo.ip, geo.city, geo.country, geo.timezone, geo.lang));
+    } catch {
+      setExitInfo(t.detectFailed);
     }
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function submit() {
     setBusy(true);
     try {
       await api.createProfile({
         name,
-        timezone: autoGeo ? "auto" : timezone || "auto",
-        lang: autoGeo ? "auto" : lang || "auto",
         proxy: proxy || undefined,
-        tags: tags || undefined,
+        timezone: autoGeo ? undefined : timezone,
+        lang: autoGeo ? undefined : lang,
+        tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
         startUrl: startUrl || undefined,
-        start: true,
       });
-      toast.success(t.created(name));
+      toast.show(t.created(name));
       setName("");
       setProxy("");
       setTags("");
       setStartUrl("");
-      onClose();
+      setExitInfo("");
       await onCreated();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.createFailed);
+      toast.show(err instanceof Error ? err.message : t.createFailed, "error");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>{t.createTitle}</DialogTitle>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t.createTitle}</DialogTitle>
-          <DialogDescription>
-            {t.createBody}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">{t.name}</Label>
-            <Input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.namePlaceholder}
-              required
-              autoFocus
+        <DialogContentText sx={{ mb: 2 }}>{t.createBody}</DialogContentText>
+        <Box sx={{ display: "grid", gap: 2 }}>
+          <TextField label={t.name} placeholder={t.namePlaceholder} value={name} onChange={(e) => setName(e.target.value)} fullWidth autoFocus />
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <TextField
+              label={t.proxy}
+              placeholder="socks5://user:pass@host:port"
+              value={proxy}
+              onChange={(e) => setProxy(e.target.value)}
+              fullWidth
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="proxy">{t.proxy}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="proxy"
-                value={proxy}
-                onChange={(e) => setProxy(e.target.value)}
-                placeholder="socks5://user:pass@host:port"
-              />
-              <Button type="button" variant="outline" onClick={checkProxy}>
-                {t.checkExit}
-              </Button>
-            </div>
-            {geoHint && (
-              <p className="text-xs text-muted-foreground">{geoHint}</p>
-            )}
-          </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="autogeo">{t.autoGeo}</Label>
-            <Switch
-              id="autogeo"
-              checked={autoGeo}
-              onCheckedChange={setAutoGeo}
-            />
-          </div>
-          {!autoGeo && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="tz">{t.timezone}</Label>
-                <Input
-                  id="tz"
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  placeholder="America/New_York"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lang">{t.language}</Label>
-                <Input
-                  id="lang"
-                  value={lang}
-                  onChange={(e) => setLang(e.target.value)}
-                  placeholder="en-US"
-                />
-              </div>
-            </div>
+            <Button variant="outlined" onClick={checkExit} sx={{ flexShrink: 0 }}>
+              {t.checkExit}
+            </Button>
+          </Box>
+          {exitInfo && (
+            <Typography variant="body2" color="text.secondary">
+              {exitInfo}
+            </Typography>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="tags">{t.tags}</Label>
-              <Input
-                id="tags"
-                value={tags}
-                onChange={(e) => setTags(e.target.value)}
-                placeholder={t.tagsPlaceholder}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="startUrl">{t.startUrl}</Label>
-              <Input
-                id="startUrl"
-                value={startUrl}
-                onChange={(e) => setStartUrl(e.target.value)}
-                placeholder="https://…"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t.cancel}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Loader2 className="animate-spin" />}
-              {t.createAndStart}
-            </Button>
-          </DialogFooter>
-        </form>
+          <FormControlLabel
+            control={<Switch checked={autoGeo} onChange={(e) => setAutoGeo(e.target.checked)} />}
+            label={t.autoGeo}
+          />
+          {!autoGeo && (
+            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+              <TextField label={t.timezone} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+              <TextField label={t.language} value={lang} onChange={(e) => setLang(e.target.value)} />
+            </Box>
+          )}
+          <TextField label={t.tags} placeholder={t.tagsPlaceholder} value={tags} onChange={(e) => setTags(e.target.value)} fullWidth />
+          <TextField label={t.startUrl} placeholder="https://example.com" value={startUrl} onChange={(e) => setStartUrl(e.target.value)} fullWidth />
+        </Box>
       </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t.cancel}</Button>
+        <Button variant="contained" disabled={busy || !name} onClick={submit}>
+          {t.createAndStart}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }
 
-function UsersPage({ profiles }: { profiles: Profile[] }) {
+function UsersPage({ profiles, toast }: { profiles: Profile[]; toast: Toast }) {
   const { t } = useT();
   const ask = useAsk();
-  const [users, setUsers] = useState<
-    { username: string; role: string; profiles: string[] }[]
-  >([]);
+  const [users, setUsers] = useState<{ username: string; role: string; profiles: string[] }[]>([]);
   const [editing, setEditing] = useState<{
     username: string;
     password: string;
@@ -1606,11 +1537,7 @@ function UsersPage({ profiles }: { profiles: Profile[] }) {
   }, [load]);
 
   const roleLabel = (role: string) =>
-    role === "admin"
-      ? t.roleAdmin
-      : role === "operator"
-        ? t.roleOperator
-        : t.roleViewer;
+    role === "admin" ? t.roleAdmin : role === "operator" ? t.roleOperator : t.roleViewer;
 
   async function save() {
     if (!editing) return;
@@ -1623,221 +1550,191 @@ function UsersPage({ profiles }: { profiles: Profile[] }) {
     try {
       if (editing.isNew) {
         await api.createUser(body);
-        toast.success(t.userCreated);
+        toast.show(t.userCreated);
       } else {
         await api.updateUser(body);
-        toast.success(t.saved);
+        toast.show(t.saved);
       }
       setEditing(null);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t.actionFailed);
+      toast.show(err instanceof Error ? err.message : t.actionFailed, "error");
     }
   }
 
   return (
-    <div>
-      <div className="mb-5 flex items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{t.users}</h1>
-        <span className="text-sm text-muted-foreground">{t.usersBody}</span>
+    <Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2.5, flexWrap: "wrap" }}>
+        <Typography color="text.secondary">{t.usersBody}</Typography>
         <Button
-          size="sm"
-          className="ml-auto"
+          variant="contained"
+          startIcon={<Add />}
+          sx={{ ml: "auto" }}
           onClick={() =>
-            setEditing({
-              username: "",
-              password: "",
-              role: "operator",
-              allBrowsers: true,
-              selected: [],
-              isNew: true,
-            })
+            setEditing({ username: "", password: "", role: "operator", allBrowsers: true, selected: [], isNew: true })
           }
         >
-          <Plus /> {t.newUser}
+          {t.newUser}
         </Button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card/40">
-        <div className="grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground">
-          <span>{t.username}</span>
-          <span>{t.userRole}</span>
-          <span>{t.accessibleBrowsers}</span>
-          <span className="text-right">{t.actions}</span>
-        </div>
-        <div className="grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 border-b border-border px-4 py-3">
-          <span className="flex items-center gap-2.5 font-medium">
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-              A
-            </span>
-            admin
-          </span>
-          <span>
-            <Badge>{t.roleAdmin}</Badge>
-          </span>
-          <span className="text-sm text-muted-foreground">{t.allBrowsers}</span>
-          <span />
-        </div>
-        {users.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {t.noUsers}
-          </p>
-        )}
-        {users.map((u, index) => (
-          <div
-            key={u.username}
-            className={cn(
-              "grid grid-cols-[1fr_140px_1fr_120px] items-center gap-4 px-4 py-3 transition-colors hover:bg-accent/40",
-              index < users.length - 1 && "border-b border-border",
+      </Box>
+      <Paper sx={{ overflowX: "auto" }}>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell>{t.username}</TableCell>
+              <TableCell>{t.userRole}</TableCell>
+              <TableCell>{t.accessibleBrowsers}</TableCell>
+              <TableCell align="right">{t.actions}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            <TableRow>
+              <TableCell>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                  <Avatar sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: 13 }}>A</Avatar>
+                  <Typography sx={{ fontWeight: 600 }}>admin</Typography>
+                </Box>
+              </TableCell>
+              <TableCell>
+                <Chip size="small" color="primary" label={t.roleAdmin} />
+              </TableCell>
+              <TableCell>{t.allBrowsers}</TableCell>
+              <TableCell />
+            </TableRow>
+            {users.map((u) => (
+              <TableRow key={u.username} hover>
+                <TableCell>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                    <Avatar sx={{ width: 32, height: 32, fontSize: 13 }}>
+                      {u.username.slice(0, 1).toUpperCase()}
+                    </Avatar>
+                    <Typography sx={{ fontWeight: 600 }}>{u.username}</Typography>
+                  </Box>
+                </TableCell>
+                <TableCell>
+                  <Chip size="small" variant="outlined" label={roleLabel(u.role)} />
+                </TableCell>
+                <TableCell>
+                  <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 360 }}>
+                    {u.profiles.includes("*")
+                      ? t.allBrowsers
+                      : profiles.filter((p) => u.profiles.includes(p.id)).map((p) => p.name).join(", ") || "—"}
+                  </Typography>
+                </TableCell>
+                <TableCell align="right">
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      setEditing({
+                        username: u.username,
+                        password: "",
+                        role: u.role,
+                        allBrowsers: u.profiles.includes("*"),
+                        selected: u.profiles.filter((p) => p !== "*"),
+                        isNew: false,
+                      })
+                    }
+                  >
+                    {t.edit}
+                  </Button>
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={async () => {
+                      if (
+                        await ask.confirm({
+                          title: t.deleteUserTitle(u.username),
+                          description: t.deleteUserBody,
+                          confirmLabel: t.delete,
+                          destructive: true,
+                        })
+                      ) {
+                        await api.deleteUser(u.username);
+                        toast.show(t.userDeleted);
+                        await load();
+                      }
+                    }}
+                  >
+                    {t.delete}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {users.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} align="center">
+                  <Typography color="text.secondary" sx={{ py: 3 }}>
+                    {t.noUsers}
+                  </Typography>
+                </TableCell>
+              </TableRow>
             )}
-          >
-            <span className="flex items-center gap-2.5 font-medium">
-              <span className="flex size-7 items-center justify-center rounded-full bg-accent text-xs font-semibold">
-                {u.username.slice(0, 1).toUpperCase()}
-              </span>
-              {u.username}
-            </span>
-            <span>
-              <Badge variant="secondary">{roleLabel(u.role)}</Badge>
-            </span>
-            <span className="truncate text-sm text-muted-foreground">
-              {u.profiles.includes("*")
-                ? t.allBrowsers
-                : profiles
-                    .filter((p) => u.profiles.includes(p.id))
-                    .map((p) => p.name)
-                    .join(", ") || "—"}
-            </span>
-            <span className="flex justify-end gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  setEditing({
-                    username: u.username,
-                    password: "",
-                    role: u.role,
-                    allBrowsers: u.profiles.includes("*"),
-                    selected: u.profiles.filter((p) => p !== "*"),
-                    isNew: false,
-                  })
-                }
-              >
-                {t.edit}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                onClick={async () => {
-                  if (
-                    await ask.confirm({
-                      title: t.deleteUserTitle(u.username),
-                      description: t.deleteUserBody,
-                      confirmLabel: t.delete,
-                      destructive: true,
-                    })
-                  ) {
-                    await api.deleteUser(u.username);
-                    toast.success(t.userDeleted);
-                    await load();
-                  }
-                }}
-              >
-                {t.delete}
-              </Button>
-            </span>
-          </div>
-        ))}
-      </div>
+          </TableBody>
+        </Table>
+      </Paper>
 
-      <Dialog open={editing !== null} onOpenChange={(v) => !v && setEditing(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing?.isNew ? t.newUser : t.editUser}</DialogTitle>
-          </DialogHeader>
-          {editing && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="u-name">{t.username}</Label>
-                <Input
-                  id="u-name"
+      <Dialog open={editing !== null} onClose={() => setEditing(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{editing?.isNew ? t.newUser : t.editUser}</DialogTitle>
+        {editing && (
+          <>
+            <DialogContent>
+              <Box sx={{ display: "grid", gap: 2, pt: 1 }}>
+                <TextField
+                  label={t.username}
                   value={editing.username}
                   disabled={!editing.isNew}
-                  onChange={(e) =>
-                    setEditing({ ...editing, username: e.target.value })
-                  }
+                  onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                  fullWidth
                   autoFocus={editing.isNew}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="u-pass">
-                  {editing.isNew ? t.password : t.resetPassword}
-                </Label>
-                <Input
-                  id="u-pass"
+                <TextField
+                  label={editing.isNew ? t.password : t.resetPassword}
                   type="password"
                   value={editing.password}
                   placeholder={editing.isNew ? t.userPassword : t.resetPasswordHint}
-                  onChange={(e) =>
-                    setEditing({ ...editing, password: e.target.value })
-                  }
+                  onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                  fullWidth
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>{t.userRole}</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      ["viewer", t.roleViewer, t.roleViewerDesc],
-                      ["operator", t.roleOperator, t.roleOperatorDesc],
-                      ["admin", t.roleAdmin, t.roleAdminDesc],
-                    ] as const
-                  ).map(([value, label, desc]) => (
-                    <button
-                      key={value}
-                      onClick={() => setEditing({ ...editing, role: value })}
-                      className={cn(
-                        "rounded-lg border p-3 text-left transition-colors",
-                        editing.role === value
-                          ? "border-primary bg-primary/10"
-                          : "border-border hover:bg-accent/50",
-                      )}
-                    >
-                      <span className="block text-sm font-medium">{label}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {desc}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>{t.accessibleBrowsers}</Label>
-                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    {t.allBrowsers}
+                <Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    {t.userRole}
+                  </Typography>
+                  <ToggleButtonGroup
+                    exclusive
+                    fullWidth
+                    value={editing.role}
+                    onChange={(_, value) => value && setEditing({ ...editing, role: value })}
+                  >
+                    <ToggleButton value="viewer">{t.roleViewer}</ToggleButton>
+                    <ToggleButton value="operator">{t.roleOperator}</ToggleButton>
+                    <ToggleButton value="admin">{t.roleAdmin}</ToggleButton>
+                  </ToggleButtonGroup>
+                  <Typography variant="caption" color="text.secondary">
+                    {editing.role === "admin"
+                      ? t.roleAdminDesc
+                      : editing.role === "operator"
+                        ? t.roleOperatorDesc
+                        : t.roleViewerDesc}
+                  </Typography>
+                </Box>
+                <FormControlLabel
+                  control={
                     <Switch
                       checked={editing.allBrowsers}
-                      onCheckedChange={(v) =>
-                        setEditing({ ...editing, allBrowsers: v })
-                      }
+                      onChange={(e) => setEditing({ ...editing, allBrowsers: e.target.checked })}
                     />
-                  </label>
-                </div>
+                  }
+                  label={`${t.accessibleBrowsers} · ${t.allBrowsers}`}
+                />
                 {!editing.allBrowsers && (
-                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-                    {profiles.map((p) => {
-                      const checked = editing.selected.includes(p.id);
-                      return (
-                        <label
-                          key={p.id}
-                          className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent/50"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
+                  <Paper variant="outlined" sx={{ maxHeight: 220, overflow: "auto" }}>
+                    <List dense>
+                      {profiles.map((p) => {
+                        const checked = editing.selected.includes(p.id);
+                        return (
+                          <ListItemButton
+                            key={p.id}
+                            onClick={() =>
                               setEditing({
                                 ...editing,
                                 selected: checked
@@ -1845,37 +1742,30 @@ function UsersPage({ profiles }: { profiles: Profile[] }) {
                                   : [...editing.selected, p.id],
                               })
                             }
-                            className="size-4 accent-sky-500"
-                          />
-                          {p.name}
-                          <span className="text-xs text-muted-foreground">
-                            {p.timezone}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                          >
+                            <Checkbox edge="start" checked={checked} tabIndex={-1} disableRipple />
+                            <ListItemText primary={p.name} secondary={p.timezone} />
+                          </ListItemButton>
+                        );
+                      })}
+                    </List>
+                  </Paper>
                 )}
-              </div>
-              <DialogFooter>
-                <Button variant="ghost" onClick={() => setEditing(null)}>
-                  {t.cancel}
-                </Button>
-                <Button
-                  onClick={save}
-                  disabled={
-                    !editing.username ||
-                    (editing.isNew && editing.password.length < 10)
-                  }
-                >
-                  {editing.isNew ? t.createUser : t.save}
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-        </DialogContent>
+              </Box>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setEditing(null)}>{t.cancel}</Button>
+              <Button
+                variant="contained"
+                onClick={save}
+                disabled={!editing.username || (editing.isNew && editing.password.length < 10)}
+              >
+                {editing.isNew ? t.createUser : t.save}
+              </Button>
+            </DialogActions>
+          </>
+        )}
       </Dialog>
-    </div>
+    </Box>
   );
 }
-

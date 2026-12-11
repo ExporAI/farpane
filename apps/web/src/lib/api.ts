@@ -55,7 +55,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   me: () => request<{ user: User }>("/api/me"),
   login: (username: string, password: string) =>
-    request("/api/login", {
+    request<{ user: User }>("/api/login", {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
@@ -100,6 +100,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ label }),
     }),
+  deleteSnapshot: (id: string, name: string) =>
+    request(
+      `/api/profiles/${id}/snapshots/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    ),
   restoreSnapshot: (id: string, name: string) =>
     request(`/api/profiles/${id}/snapshots/${encodeURIComponent(name)}/restore`, {
       method: "POST",
@@ -109,6 +114,38 @@ export const api = {
     request<{
       checks: { name: string; status: string; detail: string }[];
     }>(`/api/profiles/${id}/selfcheck`, { method: "POST", body: "{}" }),
+  clone: (id: string, name: string) =>
+    request(`/api/profiles/${id}/clone`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  calibrate: (id: string) =>
+    request<{ changed: boolean }>(`/api/profiles/${id}/calibrate`, {
+      method: "POST",
+      body: "{}",
+    }),
+  cleanCache: (id: string) =>
+    request(`/api/profiles/${id}/clean-cache`, { method: "POST", body: "{}" }),
+  lease: (id: string, action: string) =>
+    request(`/api/profiles/${id}/lease`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  backupPlain: async () => {
+    const res = await fetch("/api/backup", { credentials: "same-origin" });
+    if (!res.ok) throw new Error("backup failed");
+    return res.blob();
+  },
+  backupEncrypted: async (password: string) => {
+    const res = await fetch("/api/backup", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) throw new Error("backup failed");
+    return res.blob();
+  },
   disk: (id: string) =>
     request<{ totalMb: number; cacheMb: number }>(`/api/profiles/${id}/disk`),
   users: () =>
