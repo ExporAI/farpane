@@ -43,7 +43,7 @@ const zh = {
   edit: "编辑",
   summary: (total: number, running: number) =>
     `${total} 个浏览器，${running} 个运行中`,
-  searchPlaceholder: "搜索名称、标签或地区",
+  searchPlaceholder: "搜索浏览器",
   startAll: "全部启动",
   stopAll: "全部停止",
   backup: "备份",
@@ -213,7 +213,7 @@ const en: Messages = {
   actions: "Actions",
   edit: "Edit",
   summary: (total, running) => `${total} browsers, ${running} running`,
-  searchPlaceholder: "Search name, tag, or region",
+  searchPlaceholder: "Search browsers",
   startAll: "Start all",
   stopAll: "Stop all",
   backup: "Backup",

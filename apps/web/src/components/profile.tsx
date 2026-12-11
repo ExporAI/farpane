@@ -247,6 +247,9 @@ export function ProfileCard({
     <Card
       sx={{
         overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
         transition: "transform .18s ease, box-shadow .18s ease",
         "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
       }}
@@ -305,15 +308,17 @@ export function ProfileCard({
         <Typography variant="body2" color="text.secondary" noWrap>
           {profile.proxy ? `${t.viaProxy} ${profile.proxy}` : t.direct}
         </Typography>
-        {(profile.tags ?? []).length > 0 && (
-          <Box sx={{ display: "flex", gap: 0.5, mt: 1, flexWrap: "wrap" }}>
+        {(profile.tags ?? []).length > 0 ? (
+          <Box sx={{ display: "flex", gap: 0.5, mt: 1, flexWrap: "wrap", minHeight: 24 }}>
             {profile.tags!.map((tag) => (
               <Chip key={tag} size="small" variant="outlined" label={tag} />
             ))}
           </Box>
+        ) : (
+          <Box sx={{ mt: 1, minHeight: 24 }} />
         )}
       </CardContent>
-      <CardActions sx={{ px: 2, pb: 2, gap: 1 }}>
+      <CardActions sx={{ px: 2, pb: 2, gap: 1, mt: "auto", "& .MuiButton-root": { minHeight: 40 } }}>
         {profile.running ? (
           <>
             <Button variant="contained" startIcon={<Visibility />} onClick={() => openTakeover("watch")} sx={{ flex: 1 }}>
