@@ -20,6 +20,7 @@ import {
   Sun,
   Trash2,
   Users,
+  CircleHelp,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -48,6 +49,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { type Profile, type User, api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useAsk } from "@/components/ask";
 
 function useTheme() {
   const [dark, setDark] = useState(
@@ -123,7 +125,7 @@ function Login({ onDone }: { onDone: () => void }) {
               far<span className="text-primary">pane</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              远程指纹浏览器 · AI 操作 · 人工观看/接管
+              你的浏览器都在云端，AI 干活，你随时看、随时接手
             </p>
           </div>
           <form onSubmit={submit} className="space-y-4">
@@ -174,6 +176,7 @@ function Console({
   const [filter, setFilter] = useState("");
   const [creating, setCreating] = useState(false);
   const [managingUsers, setManagingUsers] = useState(false);
+  const [helping, setHelping] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
   const canOperate = user.role !== "viewer";
   const isAdmin = user.role === "admin";
@@ -202,11 +205,15 @@ function Console({
   });
   const running = (profiles ?? []).filter((p) => p.running).length;
 
+  const ask = useAsk();
   async function backup() {
-    const password = window.prompt(
-      "备份加密密码（留空 = 不加密的 tar.gz）",
-      "",
-    );
+    const password = await ask.prompt({
+      title: "备份全部浏览器",
+      description: "包含所有登录态。设个密码更安全，恢复时要用；留空则不加密。",
+      label: "加密密码（可留空）",
+      password: true,
+      confirmLabel: "下载备份",
+    });
     if (password === null) return;
     try {
       const res = await fetch("/api/backup", {
@@ -230,7 +237,14 @@ function Console({
   }
 
   async function restore(file: File) {
-    const password = window.prompt("备份密码（未加密留空）", "") ?? "";
+    const password =
+      (await ask.prompt({
+        title: "从备份恢复",
+        description: "已有的同名浏览器会被跳过，不会覆盖。",
+        label: "备份密码（未加密留空）",
+        password: true,
+        confirmLabel: "开始恢复",
+      })) ?? "";
     try {
       const data = await api.restore(file, password);
       toast.success(
@@ -251,12 +265,12 @@ function Console({
           </div>
           <p className="text-xs text-muted-foreground">
             {profiles
-              ? `${profiles.length} 个 Profile · ${running} 运行中`
-              : "加载中…"}
+              ? `${profiles.length} 个浏览器身份，${running} 个正在运行`
+              : "正在连接你的浏览器…"}
           </p>
         </div>
         <Input
-          placeholder="按名称或标签过滤…"
+          placeholder="搜索浏览器或标签…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           className="w-56"
@@ -315,7 +329,15 @@ function Console({
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" onClick={() => void refresh()}>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="这是怎么工作的？"
+            onClick={() => setHelping(true)}
+          >
+            <CircleHelp />
+          </Button>
+          <Button variant="ghost" size="icon" title="刷新" onClick={() => void refresh()}>
             <RefreshCw />
           </Button>
           <Button variant="ghost" size="icon" onClick={onToggleTheme}>
@@ -329,7 +351,7 @@ function Console({
           </Button>
           {canOperate && (
             <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus /> 新建 Profile
+              <Plus /> 新建浏览器
             </Button>
           )}
         </div>
@@ -343,8 +365,24 @@ function Console({
         </div>
       ) : visible.length === 0 ? (
         <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">
-            还没有 Profile。新建一个，时区和语言会按出口 IP 自动校准。
+          <CardContent className="mx-auto max-w-lg space-y-4 py-14 text-center">
+            <MonitorPlay className="mx-auto size-12 text-primary/60" />
+            <div className="space-y-1">
+              <p className="text-lg font-semibold">还没有浏览器身份</p>
+              <p className="text-sm text-muted-foreground">
+                每新建一个，就是一台独立的云端浏览器：自己的指纹、登录态和出口。
+                时区和语言会按出口 IP 自动对齐，不用你操心。
+              </p>
+            </div>
+            {canOperate && (
+              <Button onClick={() => setCreating(true)}>
+                <Plus /> 创建第一个
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              创建后：AI 可以通过 MCP 操作它，你点「观看」能实时看到画面，
+              点「接管」就能亲自上手，AI 会自动暂停。
+            </p>
           </CardContent>
         </Card>
       ) : (
@@ -365,6 +403,36 @@ function Console({
         onClose={() => setCreating(false)}
         onCreated={refresh}
       />
+      <Dialog open={helping} onOpenChange={setHelping}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>这是怎么工作的？</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-sm leading-relaxed">
+            <p>
+              <b>每个浏览器身份</b>都是一台独立的云端浏览器：自己的指纹、
+              登录态和出口 IP，关掉再打开，登录还在。
+            </p>
+            <p>
+              <b>AI 干活时</b>，卡片会显示「AI 正在操作」。点
+              <b>「看它干活」</b>能实时看到画面，纯观看，不会打扰它。
+            </p>
+            <p>
+              需要亲自上手时点<b>「我来接管」</b>：AI 会立刻暂停，
+              你操作完在菜单里点「把控制权还给 AI」即可。
+              忘了释放也没关系，10 分钟后会自动交还。
+            </p>
+            <p>
+              <b>快照</b>是登录态的时间点备份，改密码、换设备前留一个，
+              出问题一键回到当时。<b>备份</b>则是把全部浏览器打包带走。
+            </p>
+            <p className="text-muted-foreground">
+              小提示：浏览器闲置 30 分钟会自动休息省资源，点「启动」几秒就醒，
+              登录态不受影响。
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
       <UsersDialog
         open={managingUsers}
         onClose={() => setManagingUsers(false)}
@@ -374,22 +442,22 @@ function Console({
 }
 
 function ControllerBadge({ profile }: { profile: Profile }) {
-  if (!profile.running) return <Badge variant="outline">已停止</Badge>;
+  if (!profile.running) return <Badge variant="outline">休息中</Badge>;
   if (profile.controller === "human") {
     return (
       <Badge className="bg-amber-500 text-white hover:bg-amber-500">
-        人工接管中{profile.leaseHolder ? ` · ${profile.leaseHolder}` : ""}
+        你正在控制{profile.leaseHolder ? ` · ${profile.leaseHolder}` : ""}
       </Badge>
     );
   }
   if (profile.controller === "automation") {
     return (
       <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-        <Bot className="mr-1 size-3" /> AI 操作中
+        <Bot className="mr-1 size-3" /> AI 正在操作
       </Badge>
     );
   }
-  return <Badge variant="secondary">空闲</Badge>;
+  return <Badge variant="secondary">待命中</Badge>;
 }
 
 function ProfileCard({
@@ -410,6 +478,7 @@ function ProfileCard({
     { name: string; size: number; createdAt: string }[] | null
   >(null);
   const [thumbKey, setThumbKey] = useState(0);
+  const ask = useAsk();
 
   useEffect(() => {
     const timer = setInterval(() => setThumbKey((v) => v + 1), 30000);
@@ -433,7 +502,7 @@ function ProfileCard({
       const data = await api.takeoverUrl(profile.id, mode);
       window.open(data.url, "_blank");
       if (mode === "control") {
-        toast.info("已取得控制租约，AI 操作暂停。释放请用菜单「释放接管」。");
+        toast.info("已取得控制租约，AI 操作暂停。释放请用菜单「把控制权还给 AI」。");
         await onChanged();
       }
     } catch (err) {
@@ -472,11 +541,11 @@ function ProfileCard({
           <div className="min-w-0">
             <div className="truncate font-semibold">{profile.name}</div>
             <div className="truncate text-xs text-muted-foreground">
-              {profile.timezone} · {profile.lang} · seed {profile.seed}
+              {profile.timezone} · {profile.lang}
             </div>
             <div className="truncate text-xs text-muted-foreground">
-              {profile.proxy ? `代理 ${profile.proxy}` : "直连"}
-              {profile.browserVersion ? ` · ${profile.browserVersion}` : ""}
+              {profile.proxy ? `走代理 ${profile.proxy}` : "直连出口"}
+              {profile.running && !profile.cdpReady ? " · 正在启动…" : ""}
             </div>
           </div>
           <DropdownMenu>
@@ -492,10 +561,10 @@ function ProfileCard({
                     .writeText(
                       `${location.origin}/cdp/${profile.id}`,
                     )
-                    .then(() => toast.success("CDP 地址已复制"))
+                    .then(() => toast.success("已复制，粘贴给你的自动化工具即可"))
                 }
               >
-                <Copy /> 复制 CDP 地址
+                <Copy /> 复制自动化连接地址
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canOperate}
@@ -505,20 +574,24 @@ function ProfileCard({
                       profile.id,
                       "calibrate",
                     )) as unknown as { changed: boolean };
-                    toast.success(data.changed ? "已校准并重启" : "已与出口一致");
+                    toast.success(data.changed ? "校准好了，浏览器已重启生效" : "已经和出口对齐，不用改");
                   })
                 }
               >
-                <Globe /> 校准时区/语言
+                <Globe /> 按出口重新校准
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canOperate}
                 onClick={() =>
                   run("clone", async () => {
-                    const name = window.prompt(
-                      "克隆名称",
-                      `${profile.name}-copy`,
-                    );
+                    const name = await ask.prompt({
+                      title: "复制这个浏览器",
+                      description:
+                        "登录态会完整复制，但指纹是全新的，两个身份互不影响。",
+                      label: "新名字",
+                      initial: `${profile.name}-copy`,
+                      confirmLabel: "复制",
+                    });
                     if (!name) return;
                     await api.action(profile.id, "clone", { name });
                     toast.success("克隆完成（新指纹种子，登录态已复制）");
@@ -533,7 +606,7 @@ function ProfileCard({
                   setSnapshots(data.snapshots);
                 }}
               >
-                <History /> 快照
+                <History /> 历史快照
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!profile.running}
@@ -542,22 +615,24 @@ function ProfileCard({
                   setChecks(data.checks);
                 }}
               >
-                <ShieldCheck /> 指纹自检
+                <ShieldCheck /> 检查指纹是否一致
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={async () => {
                   const data = await api.disk(profile.id);
                   if (
-                    window.confirm(
-                      `数据 ${data.totalMb}MB，缓存 ${data.cacheMb}MB。清理缓存？`,
-                    )
+                    await ask.confirm({
+                      title: "清理缓存？",
+                      description: `这个浏览器占了 ${data.totalMb}MB，其中缓存 ${data.cacheMb}MB。清理不会影响登录态。`,
+                      confirmLabel: "清理",
+                    })
                   ) {
                     await api.action(profile.id, "clean-cache");
                     toast.success("缓存已清理");
                   }
                 }}
               >
-                <HardDrive /> 磁盘 / 清缓存
+                <HardDrive /> 占用空间 / 清缓存
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={async () => {
@@ -575,18 +650,22 @@ function ProfileCard({
                     )
                   }
                 >
-                  释放接管
+                  把控制权还给 AI
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 disabled={!canOperate}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `删除 Profile「${profile.name}」及全部登录数据？`,
-                    )
+                    await ask.confirm({
+                      title: `删除「${profile.name}」？`,
+                      description:
+                        "它的登录态、Cookie 和历史都会一起删掉，无法恢复。想留个后路的话，先在菜单里做个快照或备份。",
+                      confirmLabel: "确认删除",
+                      destructive: true,
+                    })
                   ) {
                     void run("delete", () => api.deleteProfile(profile.id));
                   }
@@ -613,7 +692,7 @@ function ProfileCard({
           {profile.running ? (
             <>
               <Button size="sm" onClick={() => openTakeover("watch")}>
-                <Eye /> 观看
+                <Eye /> 看它干活
               </Button>
               <Button
                 size="sm"
@@ -653,7 +732,7 @@ function ProfileCard({
               variant="ghost"
               onClick={() => setThumbKey((v) => v + 1)}
             >
-              <Camera /> 刷新截图
+              <Camera /> 换一张截图
             </Button>
           )}
         </div>
@@ -731,7 +810,14 @@ function ProfileCard({
                   variant="outline"
                   disabled={!canOperate}
                   onClick={async () => {
-                    if (window.confirm("回滚到此快照？当前登录态将被覆盖。")) {
+                    if (
+                      await ask.confirm({
+                        title: "回到这个时间点？",
+                        description:
+                          "浏览器会恢复到快照时的登录状态，之后的变化会被覆盖。",
+                        confirmLabel: "回滚",
+                      })
+                    ) {
                       await api.restoreSnapshot(profile.id, snapshot.name);
                       toast.success("已回滚");
                       setSnapshots(null);
@@ -748,7 +834,13 @@ function ProfileCard({
             <Button
               disabled={!canOperate}
               onClick={async () => {
-                const label = window.prompt("快照标签", "manual");
+                const label = await ask.prompt({
+                  title: "给这个时刻留个记号",
+                  description: "比如「登录成功后」「改密码前」，以后好认。",
+                  label: "标签",
+                  initial: "manual",
+                  confirmLabel: "保存快照",
+                });
                 if (label === null) return;
                 await api.createSnapshot(profile.id, label);
                 const data = await api.snapshots(profile.id);
@@ -820,7 +912,7 @@ function CreateDialog({
         startUrl: startUrl || undefined,
         start: true,
       });
-      toast.success(`Profile「${name}」已创建并启动`);
+      toast.success(`Profile「${name}」已创建并打开`);
       setName("");
       setProxy("");
       setTags("");
@@ -838,9 +930,9 @@ function CreateDialog({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>新建 Profile</DialogTitle>
+          <DialogTitle>新建一个浏览器身份</DialogTitle>
           <DialogDescription>
-            时区和语言按出口 IP 自动校准（填了代理则按代理出口）。
+            给它起个名字就行。时区和语言会按出口 IP 自动对齐，填了代理就按代理的出口来。
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -850,13 +942,13 @@ function CreateDialog({
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例如 shop-us-01"
+              placeholder="例如：美国店铺号、客服号 2"
               required
               autoFocus
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="proxy">代理（可选，支持认证）</Label>
+            <Label htmlFor="proxy">代理（可选）</Label>
             <div className="flex gap-2">
               <Input
                 id="proxy"
@@ -873,7 +965,7 @@ function CreateDialog({
             )}
           </div>
           <div className="flex items-center justify-between">
-            <Label htmlFor="autogeo">自动时区/语言</Label>
+            <Label htmlFor="autogeo">自动对齐时区和语言</Label>
             <Switch
               id="autogeo"
               checked={autoGeo}
@@ -904,16 +996,16 @@ function CreateDialog({
           )}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="tags">标签（逗号分隔）</Label>
+              <Label htmlFor="tags">标签（可选，逗号分隔）</Label>
               <Input
                 id="tags"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="shop, us"
+                placeholder="店铺, 美国"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="startUrl">起始页</Label>
+              <Label htmlFor="startUrl">打开时先去哪个页面（可选）</Label>
               <Input
                 id="startUrl"
                 value={startUrl}
@@ -928,7 +1020,7 @@ function CreateDialog({
             </Button>
             <Button type="submit" disabled={busy}>
               {busy && <Loader2 className="animate-spin" />}
-              创建并启动
+              创建并打开
             </Button>
           </DialogFooter>
         </form>
@@ -948,6 +1040,7 @@ function UsersDialog({
     { username: string; role: string; profiles: string[] }[]
   >([]);
 
+  const ask = useAsk();
   const load = useCallback(async () => {
     const data = await api.users();
     setUsers(data.users);
@@ -996,13 +1089,29 @@ function UsersDialog({
         <DialogFooter>
           <Button
             onClick={async () => {
-              const username = window.prompt("用户名");
+              const username = await ask.prompt({
+                title: "新建用户",
+                label: "用户名",
+                confirmLabel: "下一步",
+              });
               if (!username) return;
-              const password = window.prompt("密码（至少 10 位）");
+              const password = await ask.prompt({
+                title: "设置密码",
+                description: "至少 10 位。",
+                label: "密码",
+                password: true,
+                confirmLabel: "下一步",
+              });
               if (!password) return;
               const role =
-                window.prompt("角色 admin/operator/viewer", "operator") ??
-                "viewer";
+                (await ask.prompt({
+                  title: "给什么权限？",
+                  description:
+                    "viewer 只能观看；operator 可以操作浏览器；admin 全部权限。",
+                  label: "角色",
+                  initial: "operator",
+                  confirmLabel: "创建用户",
+                })) ?? "viewer";
               try {
                 await api.createUser({ username, password, role });
                 await load();
