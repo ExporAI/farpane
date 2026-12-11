@@ -201,7 +201,13 @@ function Console({
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [view, setViewState] = useState<"list" | "grid">(() =>
+    localStorage.getItem("farpane-view") === "list" ? "list" : "grid",
+  );
+  const setView = (next: "list" | "grid") => {
+    localStorage.setItem("farpane-view", next);
+    setViewState(next);
+  };
   const [selected, setSelected] = useState<Profile | null>(null);
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState<"browsers" | "users">("browsers");
