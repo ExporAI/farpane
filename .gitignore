@@ -2,5 +2,7 @@
 *.log
 /farpane
 dist/
+!internal/webui/dist/
+!internal/webui/dist/**
 apps/web/node_modules/
 apps/web/tsconfig.tsbuildinfo
