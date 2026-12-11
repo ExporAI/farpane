@@ -101,6 +101,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -117,8 +118,9 @@ function Login({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--accent),transparent_60%)] p-4">
-      <Card className="w-full max-w-sm shadow-xl">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_45%,rgba(56,189,248,0.14),transparent_70%)]" />
+      <Card className="relative w-full max-w-sm rounded-2xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
         <CardContent className="space-y-6 pt-8">
           <div className="space-y-1 text-center">
             <div className="text-3xl font-bold tracking-tight">
@@ -140,14 +142,25 @@ function Login({ onDone }: { onDone: () => void }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">密码</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                autoFocus
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  placeholder="请输入密码"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                >
+                  <Eye className="size-4" />
+                </button>
+              </div>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={busy}>
@@ -174,6 +187,7 @@ function Console({
 }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [filter, setFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [creating, setCreating] = useState(false);
   const [managingUsers, setManagingUsers] = useState(false);
   const [helping, setHelping] = useState(false);
@@ -198,10 +212,16 @@ function Console({
 
   const visible = (profiles ?? []).filter((p) => {
     const needle = filter.toLowerCase();
-    return (
+    const matchesText =
       p.name.toLowerCase().includes(needle) ||
-      (p.tags ?? []).some((t) => t.toLowerCase().includes(needle))
-    );
+      p.timezone.toLowerCase().includes(needle) ||
+      (p.tags ?? []).some((t) => t.toLowerCase().includes(needle));
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "automation" && p.controller === "automation") ||
+      (statusFilter === "idle" && p.running && p.controller === "idle") ||
+      (statusFilter === "stopped" && !p.running);
+    return matchesText && matchesStatus;
   });
   const running = (profiles ?? []).filter((p) => p.running).length;
 
@@ -263,17 +283,13 @@ function Console({
           <div className="text-2xl font-bold tracking-tight">
             far<span className="text-primary">pane</span>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {profiles
-              ? `${profiles.length} 个浏览器身份，${running} 个正在运行`
-              : "正在连接你的浏览器…"}
-          </p>
+          <p className="text-xs text-muted-foreground">云端浏览器控制台</p>
         </div>
         <Input
-          placeholder="搜索浏览器或标签…"
+          placeholder="搜索浏览器、标签或地区…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="w-56"
+          className="w-72 rounded-full bg-card pl-4"
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {canOperate && (
@@ -356,6 +372,40 @@ function Console({
           )}
         </div>
       </header>
+
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            你的浏览器都在这儿
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {profiles
+              ? `${profiles.length} 个浏览器身份，${running} 个正在运行`
+              : "正在连接你的浏览器…"}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {[
+            ["all", "全部"],
+            ["automation", "AI 操作中"],
+            ["idle", "待命中"],
+            ["stopped", "休息中"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setStatusFilter(value)}
+              className={cn(
+                "rounded-full border px-4 py-1.5 text-sm transition-colors",
+                statusFilter === value
+                  ? "border-primary/40 bg-primary/15 text-primary"
+                  : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {profiles === null ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -441,23 +491,61 @@ function Console({
   );
 }
 
+function StatusPill({
+  dotClass,
+  className,
+  children,
+}: {
+  dotClass: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium backdrop-blur-md",
+        className,
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", dotClass)} />
+      {children}
+    </span>
+  );
+}
+
 function ControllerBadge({ profile }: { profile: Profile }) {
-  if (!profile.running) return <Badge variant="outline">休息中</Badge>;
+  if (!profile.running) {
+    return (
+      <StatusPill dotClass="bg-zinc-400" className="bg-black/55 text-zinc-200">
+        休息中
+      </StatusPill>
+    );
+  }
   if (profile.controller === "human") {
     return (
-      <Badge className="bg-amber-500 text-white hover:bg-amber-500">
+      <StatusPill
+        dotClass="bg-amber-400"
+        className="bg-amber-500/20 text-amber-300"
+      >
         你正在控制{profile.leaseHolder ? ` · ${profile.leaseHolder}` : ""}
-      </Badge>
+      </StatusPill>
     );
   }
   if (profile.controller === "automation") {
     return (
-      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-        <Bot className="mr-1 size-3" /> AI 正在操作
-      </Badge>
+      <StatusPill
+        dotClass="animate-pulse bg-emerald-400"
+        className="bg-emerald-500/20 text-emerald-300"
+      >
+        AI 正在操作
+      </StatusPill>
     );
   }
-  return <Badge variant="secondary">待命中</Badge>;
+  return (
+    <StatusPill dotClass="bg-sky-400" className="bg-black/55 text-zinc-200">
+      待命中
+    </StatusPill>
+  );
 }
 
 function ProfileCard({
@@ -511,8 +599,8 @@ function ProfileCard({
   }
 
   return (
-    <Card className="overflow-hidden transition-shadow hover:shadow-lg">
-      <div className="relative aspect-video bg-muted">
+    <Card className="overflow-hidden p-3 pb-0 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_16px_40px_-16px_rgba(0,0,0,0.7)]">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
         {profile.running ? (
           <img
             src={`/api/profiles/${profile.id}/screenshot?t=${thumbKey}`}
@@ -523,20 +611,22 @@ function ProfileCard({
             }}
           />
         ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground">
-            <MonitorPlay className="size-10 opacity-40" />
+          <div className="flex size-full items-center justify-center bg-gradient-to-br from-muted to-background text-muted-foreground">
+            <span className="flex size-14 items-center justify-center rounded-full bg-black/40 backdrop-blur-md">
+              <Play className="ml-0.5 size-6 text-zinc-100" />
+            </span>
           </div>
         )}
-        <div className="absolute top-2 left-2 flex gap-1.5">
+        <div className="absolute inset-x-3 top-3 flex gap-1.5">
           <ControllerBadge profile={profile} />
           {profile.viewers > 0 && (
-            <Badge variant="secondary">
-              <Eye className="mr-1 size-3" /> {profile.viewers}
-            </Badge>
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-zinc-100 backdrop-blur-md">
+              <Eye className="size-3.5" /> {profile.viewers} 人在看
+            </span>
           )}
         </div>
       </div>
-      <CardContent className="space-y-3 pt-4">
+      <CardContent className="space-y-3 px-1 pt-4 pb-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate font-semibold">{profile.name}</div>
@@ -691,11 +781,11 @@ function ProfileCard({
         <div className="flex flex-wrap gap-2">
           {profile.running ? (
             <>
-              <Button size="sm" onClick={() => openTakeover("watch")}>
+              <Button className="flex-1" onClick={() => openTakeover("watch")}>
                 <Eye /> 看它干活
               </Button>
               <Button
-                size="sm"
+                className="flex-1"
                 variant="outline"
                 disabled={!canOperate}
                 onClick={() => openTakeover("control")}
@@ -714,7 +804,8 @@ function ProfileCard({
             </>
           ) : (
             <Button
-              size="sm"
+              className="flex-1"
+              variant="secondary"
               disabled={!canOperate || busy !== ""}
               onClick={() => run("start", () => api.action(profile.id, "start"))}
             >

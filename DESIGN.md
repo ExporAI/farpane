@@ -31,3 +31,12 @@ deploy/                compose + install assets
 - Snapshot tar format is the contract with Farpane Cloud.
 - Watch mode is server-enforced view-only VNC; control mode holds
   a lease that drops CDP and pauses MCP page operations.
+
+## Visual design (Stitch)
+
+Design authority: Stitch project "Farpane Console"
+(projects/13977723468045011699), screens: console + login.
+Deep ink-blue canvas (#0A0F1C), sky azure accent (#38BDF8),
+soft rounded cards with hairline borders, translucent status
+pills with pulsing dot for AI activity, greeting header with
+status filter chips, friendly Chinese copy throughout.
