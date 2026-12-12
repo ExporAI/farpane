@@ -8,6 +8,7 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /farpane ./cmd/farpane
 
 FROM alpine:3.21
+LABEL org.opencontainers.image.source="https://github.com/ExporAI/farpane"
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /farpane /usr/local/bin/farpane
 EXPOSE 8080
